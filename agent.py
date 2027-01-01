@@ -250,6 +250,37 @@ def capture_workspace(
 
     # 1. Landing / Workspace screen
     grab("Workspace")
+    try:
+        diag = page.evaluate(
+            """() => {
+                const navItems = Array.from(document.querySelectorAll('header a, header button, nav a, nav button, [role="tab"]'))
+                    .map(el => el.innerText.trim().replace(/\\s+/g, ' '))
+                    .filter(Boolean);
+                const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
+                    .map(el => el.innerText.trim().replace(/\\s+/g, ' '))
+                    .filter(Boolean);
+                const tables = Array.from(document.querySelectorAll('table')).map((t, i) => ({
+                    i,
+                    headers: Array.from(t.querySelectorAll('thead th')).map(th => th.innerText.trim()),
+                    rowCount: t.querySelectorAll('tbody tr').length
+                }));
+                return {
+                    url: location.href,
+                    title: document.title,
+                    navItems: [...new Set(navItems)].slice(0, 40),
+                    headings: [...new Set(headings)].slice(0, 30),
+                    tables
+                };
+            }"""
+        )
+        print(f"[diag] url={diag['url']} title={diag['title']}", file=sys.stderr)
+        print(f"[diag] nav={diag['navItems']}", file=sys.stderr)
+        print(f"[diag] headings={diag['headings']}", file=sys.stderr)
+        print(f"[diag] tables={diag['tables']}", file=sys.stderr)
+        landing_text = tab_texts[0][1] if tab_texts else ""
+        print("[diag] landing_text_start\n" + landing_text[:3500] + "\n[diag] landing_text_end", file=sys.stderr)
+    except Exception as exc:
+        print(f"[diag] error: {exc}", file=sys.stderr)
 
     # 2. Screener tab
     if click_nav_tab(page, "Screener"):
