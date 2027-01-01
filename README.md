@@ -1,6 +1,8 @@
 # Morning Desk Free AI Agent (Daily 8:30 AM IST)
 
-Automatically logs into your **J.A.R.V.I.S. Workspace** every morning at **8:30 AM IST (`03:00 UTC`)**, reads `Workspace`, resets and parses `Screener` for exact 52-week-high counts, runs quick-ask queries on `Desk` (`Market breadth`, `Top movers`, `My watchlist`), generates a concise briefing using **Google Gemini's free API tier**, and sends it to you via **Telegram** and/or **Email (Gmail)** — completely free, even when your computer is off.
+> **Latest Result (1-tap view):** [Open LATEST_BRIEFING.md](./LATEST_BRIEFING.md)
+
+Automatically logs into your **J.A.R.V.I.S. Workspace** every morning at **8:30 AM IST (`03:00 UTC`)**, reads live NSE data across `Workspace` and `Screener`, and posts the briefing straight to **[LATEST_BRIEFING.md](./LATEST_BRIEFING.md)** (and optionally **Telegram** / **Email**).
 
 ## Option A: Free Cloud Automation via GitHub Actions (Recommended)
 

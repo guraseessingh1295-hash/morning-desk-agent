@@ -6,6 +6,9 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   run-morning-desk:
     runs-on: ubuntu-latest
@@ -27,6 +30,7 @@ jobs:
           playwright install --with-deps chromium
 
       - name: Run Morning Desk AI Agent
+        id: run_agent
         env:
           DESK_URL: ${{ secrets.DESK_URL }}
           DESK_USERNAME: ${{ secrets.DESK_USERNAME }}
@@ -47,6 +51,33 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
         run: python agent.py
+
+      - name: Publish result directly on GitHub
+        if: success()
+        run: |
+          LATEST=$(ls -1t output/briefing_*.txt | head -n 1)
+          if [ -n "$LATEST" ]; then
+            STAMP=$(TZ=Asia/Kolkata date "+%a %-d %b %Y, %I:%M %p IST")
+            {
+              echo "# Morning Desk Result"
+              echo ""
+              echo "*Updated: ${STAMP}*"
+              echo ""
+              cat "$LATEST"
+            } > LATEST_BRIEFING.md
+
+            # Show right at the top of the GitHub Actions run summary
+            cat LATEST_BRIEFING.md >> "$GITHUB_STEP_SUMMARY"
+
+            # Save directly in the repo for 1-tap reading on phone
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add LATEST_BRIEFING.md
+            if ! git diff --cached --quiet; then
+              git commit -m "Update Morning Desk briefing (${STAMP})"
+              git push
+            fi
+          fi
 
       - name: Save briefing text artifact
         if: always()
