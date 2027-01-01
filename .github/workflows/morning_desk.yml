@@ -5,6 +5,9 @@ on:
     - cron: '37 2 * * 1-5'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   run-scan:
     runs-on: ubuntu-latest
@@ -22,3 +25,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python breakout_desk.py
+      - name: Save trade log
+        run: |
+          git config user.name "jarvis-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/trade_log.csv || true
+          git diff --staged --quiet || (git commit -m "Log morning signals" && git push)
