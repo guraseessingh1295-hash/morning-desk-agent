@@ -3,40 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>J.A.R.V.I.S. — Macro, Audit & Commodities</title>
+  <title>J.A.R.V.I.S. — Macro, Audit &amp; Commodities</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="theme.css" />
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+<body class="jarvis-theme min-h-screen font-sans">
+  <div class="jarvis-shell px-4 py-6 space-y-6">
 
     <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800 pb-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-white">J.A.R.V.I.S. Command Desk</h1>
-        <p class="text-xs text-slate-400">Agents 3, 4 & 5 · Live from <code>data/</code> on GitHub</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <a href="index.html" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-          ← NSE Desk
-        </a>
-        <a href="crypto.html" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 transition">
-          Crypto 4H
-        </a>
-        <button onclick="loadAll()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">
-          Refresh
+    <header class="jarvis-header flex flex-col gap-4 pb-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight" style="color: var(--text-primary);">J.A.R.V.I.S. Command Desk</h1>
+          <p class="text-xs" style="color: var(--text-muted);">Agents 3, 4 &amp; 5 · Live from <code>data/</code> on GitHub</p>
+        </div>
+        <button onclick="loadAll()" class="self-start sm:self-auto px-3.5 py-1.5 text-xs font-semibold rounded-lg transition jarvis-tab">
+          Refresh Data
         </button>
       </div>
+      <nav class="jarvis-tab-row">
+        <a href="index.html" class="jarvis-tab">NSE Desk</a>
+        <a href="crypto.html" class="jarvis-tab">Crypto 4H</a>
+        <a href="commodities.html" id="nav-comm" class="jarvis-tab is-active">Macro &amp; Comm</a>
+        <a href="commodities.html?tab=audit" id="nav-audit" class="jarvis-tab">Weekly Audit</a>
+      </nav>
     </header>
 
     <!-- Sub-Navigation Tabs -->
     <div class="flex flex-wrap items-center gap-2">
-      <button onclick="switchTab('comm')" id="tab-comm" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition">
+      <button onclick="switchTab('comm')" id="tab-comm" class="jarvis-tab is-active rounded-full">
         🪙 Commodities (1D)
       </button>
-      <button onclick="switchTab('macro')" id="tab-macro" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition">
+      <button onclick="switchTab('macro')" id="tab-macro" class="jarvis-tab rounded-full">
         🌡 Macro Sentinel
       </button>
-      <button onclick="switchTab('audit')" id="tab-audit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition">
+      <button onclick="switchTab('audit')" id="tab-audit" class="jarvis-tab rounded-full">
         📋 Weekly Audit
       </button>
     </div>
@@ -44,28 +45,28 @@
     <!-- TAB 1: COMMODITIES -->
     <div id="view-comm" class="space-y-5">
       <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div class="text-xs text-slate-400">Total Calls</div>
+        <div class="jarvis-card border rounded-xl p-4">
+          <div class="text-xs" style="color: var(--text-muted);">Total Calls</div>
           <div class="text-2xl font-bold mt-1" id="stat-total">0</div>
         </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div class="text-xs text-slate-400">Open Positions</div>
-          <div class="text-2xl font-bold text-amber-400 mt-1" id="stat-open">0</div>
+        <div class="jarvis-card border rounded-xl p-4">
+          <div class="text-xs" style="color: var(--text-muted);">Open Positions</div>
+          <div class="text-2xl font-bold mt-1" style="color: var(--gold-accent);" id="stat-open">0</div>
         </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div class="text-xs text-slate-400">Closed (W / L)</div>
+        <div class="jarvis-card border rounded-xl p-4">
+          <div class="text-xs" style="color: var(--text-muted);">Closed (W / L)</div>
           <div class="text-2xl font-bold mt-1" id="stat-wl">0 / 0</div>
         </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div class="text-xs text-slate-400">Win Rate</div>
+        <div class="jarvis-card border rounded-xl p-4">
+          <div class="text-xs" style="color: var(--text-muted);">Win Rate</div>
           <div class="text-2xl font-bold mt-1" id="stat-wr">—</div>
         </div>
       </section>
 
-      <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <section class="jarvis-card border rounded-xl overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left whitespace-nowrap">
-            <thead class="bg-slate-950 text-slate-400 uppercase border-b border-slate-800">
+            <thead class="uppercase border-b" style="background: var(--bg-obsidian); color: var(--text-muted); border-color: var(--border-subtle);">
               <tr>
                 <th class="px-4 py-3">Commodity</th>
                 <th class="px-4 py-3 text-center">Status</th>
@@ -78,30 +79,30 @@
               </tr>
             </thead>
             <tbody id="comm-rows" class="divide-y divide-slate-800/70">
-              <tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">Loading comm_log.csv…</td></tr>
+              <tr><td colspan="8" class="px-4 py-10 text-center" style="color: var(--text-muted);">Loading comm_log.csv…</td></tr>
             </tbody>
           </table>
         </div>
       </section>
-      <div class="text-right text-xs text-slate-500">
-        <a href="data/comm_log.csv" class="text-sky-400 hover:underline">Download comm_log.csv</a>
+      <div class="text-right text-xs" style="color: var(--text-muted);">
+        <a href="data/comm_log.csv" class="hover:underline" style="color: var(--gold-accent);">Download comm_log.csv</a>
       </div>
     </div>
 
     <!-- TAB 2: MACRO SENTINEL -->
     <div id="view-macro" class="hidden space-y-5">
-      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <section class="jarvis-card border rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div class="text-xs uppercase tracking-wider text-slate-400">Agent 3 · Market Regime</div>
+          <div class="text-xs uppercase tracking-wider" style="color: var(--text-muted);">Agent 3 · Market Regime</div>
           <div class="flex items-center gap-3 mt-2">
-            <span id="macro-badge" class="px-3.5 py-1 rounded-full text-sm font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            <span id="macro-badge" class="px-3.5 py-1 rounded-full text-sm font-bold jarvis-pill-warn">
               LOADING
             </span>
-            <span id="macro-score" class="text-sm text-slate-400 font-medium"></span>
+            <span id="macro-score" class="text-sm font-medium" style="color: var(--text-muted);"></span>
           </div>
-          <p id="macro-hint" class="text-sm text-slate-200 mt-3">Reading data/macro_log.csv…</p>
+          <p id="macro-hint" class="text-sm mt-3" style="color: var(--text-primary);">Reading data/macro_log.csv…</p>
         </div>
-        <div class="text-xs text-slate-500 sm:text-right" id="macro-date"></div>
+        <div class="text-xs sm:text-right" style="color: var(--text-muted);" id="macro-date"></div>
       </section>
 
       <section class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="macro-grid"></section>
@@ -109,15 +110,15 @@
 
     <!-- TAB 3: WEEKLY AUDIT -->
     <div id="view-audit" class="hidden">
-      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <section class="jarvis-card border rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--border-subtle);">
           <div>
-            <h2 class="text-base font-bold text-white">Weekly Performance Audit</h2>
-            <p class="text-xs text-slate-400">Agent 4 · Auto-runs Sundays 8:00 PM IST</p>
+            <h2 class="text-base font-bold" style="color: var(--text-primary);">Weekly Performance Audit</h2>
+            <p class="text-xs" style="color: var(--text-muted);">Agent 4 · Auto-runs Sundays 8:00 PM IST</p>
           </div>
-          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-400">weekly_report.md</span>
+          <span class="px-2.5 py-1 rounded-lg border text-[11px]" style="background: var(--bg-obsidian); border-color: var(--border-subtle); color: var(--text-muted);">weekly_report.md</span>
         </div>
-        <div id="audit-content" class="space-y-3 text-sm text-slate-200 leading-relaxed">
+        <div id="audit-content" class="space-y-3 text-sm leading-relaxed" style="color: var(--text-primary);">
           Loading data/weekly_report.md…
         </div>
       </section>
@@ -130,12 +131,10 @@
       ["comm", "macro", "audit"].forEach(t => {
         document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
         const btn = document.getElementById("tab-" + t);
-        if (t === tab) {
-          btn.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition";
-        } else {
-          btn.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition";
-        }
+        btn.className = t === tab ? "jarvis-tab is-active rounded-full" : "jarvis-tab rounded-full";
       });
+      document.getElementById("nav-comm").classList.toggle("is-active", tab !== "audit");
+      document.getElementById("nav-audit").classList.toggle("is-active", tab === "audit");
     }
 
     function parseCSV(text) {
@@ -167,32 +166,32 @@
 
         const tbody = document.getElementById("comm-rows");
         if (!data.length) {
-          tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">No daily commodity breakouts yet.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center" style="color: var(--text-muted);">No daily commodity breakouts yet.</td></tr>';
           return;
         }
         tbody.innerHTML = data.map(r => {
           const dNum = parseFloat((r.Delta_Pct || "0").replace("%", ""));
-          const dColor = isNaN(dNum) ? "text-slate-400" : dNum > 0 ? "text-emerald-400" : dNum < 0 ? "text-rose-400" : "text-slate-300";
-          const bCls = r.Result === "RIGHT"
-            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+          const dColor = isNaN(dNum) ? "var(--text-muted)" : dNum > 0 ? "var(--status-win)" : dNum < 0 ? "var(--status-loss)" : "var(--text-primary)";
+          const bStyle = r.Result === "RIGHT"
+            ? "background: rgba(86,194,136,0.16); color: var(--status-win); border-color: rgba(86,194,136,0.35);"
             : r.Result === "WRONG"
-            ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
-            : "bg-amber-500/20 text-amber-300 border-amber-500/30";
+            ? "background: rgba(229,107,111,0.16); color: var(--status-loss); border-color: rgba(229,107,111,0.35);"
+            : "background: var(--gold-soft); color: var(--gold-accent); border-color: rgba(212,175,106,0.35);";
           return `
-            <tr class="hover:bg-slate-800/40 transition">
-              <td class="px-4 py-3 font-semibold text-white">${r.Commodity} <span class="text-slate-500 font-normal text-[11px] ml-1">${r.Ticker}</span></td>
-              <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ${bCls}">${r.Result}</span></td>
+            <tr class="hover:bg-white/5 transition">
+              <td class="px-4 py-3 font-semibold" style="color: var(--text-primary);">${r.Commodity} <span class="font-normal text-[11px] ml-1" style="color: var(--text-muted);">${r.Ticker}</span></td>
+              <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold" style="${bStyle}">${r.Result}</span></td>
               <td class="px-4 py-3 text-right">${r.Entry}</td>
               <td class="px-4 py-3 text-right">${r.CMP}</td>
-              <td class="px-4 py-3 text-right text-rose-300">${r.SL}</td>
-              <td class="px-4 py-3 text-right text-emerald-300">${r.T1}</td>
-              <td class="px-4 py-3 text-right font-semibold ${dColor}">${r.Delta_Pct || "0.00%"}</td>
-              <td class="px-4 py-3 text-slate-400">${r.Notes || ""}</td>
+              <td class="px-4 py-3 text-right" style="color: var(--status-loss);">${r.SL}</td>
+              <td class="px-4 py-3 text-right" style="color: var(--status-win);">${r.T1}</td>
+              <td class="px-4 py-3 text-right font-semibold" style="color: ${dColor};">${r.Delta_Pct || "0.00%"}</td>
+              <td class="px-4 py-3" style="color: var(--text-muted);">${r.Notes || ""}</td>
             </tr>
           `;
         }).join("");
       } catch {
-        document.getElementById("comm-rows").innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">Could not load data/comm_log.csv yet.</td></tr>';
+        document.getElementById("comm-rows").innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center" style="color: var(--text-muted);">Could not load data/comm_log.csv yet.</td></tr>';
       }
     }
 
@@ -206,11 +205,14 @@
         const badge = document.getElementById("macro-badge");
         badge.textContent = last.Regime;
         if (last.Regime === "RISK-ON") {
-          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold border";
+          badge.style.cssText = "background: rgba(86,194,136,0.16); color: var(--status-win); border-color: rgba(86,194,136,0.35);";
         } else if (last.Regime === "RISK-OFF") {
-          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30";
+          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold border";
+          badge.style.cssText = "background: rgba(229,107,111,0.16); color: var(--status-loss); border-color: rgba(229,107,111,0.35);";
         } else {
-          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30";
+          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold jarvis-pill-warn";
+          badge.style.cssText = "";
         }
         document.getElementById("macro-score").textContent = `Score: ${last.Risk_Score}`;
         document.getElementById("macro-hint").textContent = last.Sizing_Hint || "";
@@ -225,9 +227,9 @@
           ["Gold / Oil", `${last.Gold_Chg} / ${last.Oil_Chg}`],
         ];
         document.getElementById("macro-grid").innerHTML = cards.map(([k, v]) => `
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-            <div class="text-xs text-slate-400">${k}</div>
-            <div class="text-lg font-bold text-white mt-1">${v || "—"}</div>
+          <div class="jarvis-card border rounded-xl p-4">
+            <div class="text-xs" style="color: var(--text-muted);">${k}</div>
+            <div class="text-lg font-bold mt-1" style="color: var(--text-primary);">${v || "—"}</div>
           </div>
         `).join("");
       } catch {
@@ -242,9 +244,9 @@
         const text = (await res.text()).trim();
         const html = text.split(/\r?\n/).filter(Boolean).map(line => {
           if (line.startsWith("# ")) return "";
-          if (line.startsWith("_")) return `<p class="text-xs text-slate-500">${line.replace(/_/g, "")}</p>`;
-          const clean = line.replace(/^- /, "").replace(/\*\*(.*?)\*\*/g, '<span class="text-white font-semibold">$1</span>');
-          return `<div class="bg-slate-950 border border-slate-800 rounded-xl px-4 py-3">${clean}</div>`;
+          if (line.startsWith("_")) return `<p class="text-xs" style="color: var(--text-muted);">${line.replace(/_/g, "")}</p>`;
+          const clean = line.replace(/^- /, "").replace(/\*\*(.*?)\*\*/g, '<span class="font-semibold" style="color: var(--gold-accent);">$1</span>');
+          return `<div class="border rounded-xl px-4 py-3" style="background: var(--bg-obsidian); border-color: var(--border-subtle);">${clean}</div>`;
         }).join("");
         document.getElementById("audit-content").innerHTML = html;
       } catch {
@@ -256,6 +258,11 @@
       loadCommodities();
       loadMacro();
       loadAudit();
+    }
+
+    const initialTab = new URLSearchParams(window.location.search).get("tab");
+    if (["comm", "macro", "audit"].includes(initialTab)) {
+      switchTab(initialTab);
     }
     loadAll();
   </script>
