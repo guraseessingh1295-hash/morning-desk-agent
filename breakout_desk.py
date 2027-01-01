@@ -1,5 +1,8 @@
+import csv
+from datetime import datetime
 import io
 import os
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import requests
@@ -11,7 +14,8 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 
 NSE_EQUITY_CSV = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"
 BATCH_SIZE = 100
-MAX_TICKERS = 2500  # Safety cap for free GitHub Actions runners
+MAX_TICKERS = 2500
+LOG_PATH = Path("data/trade_log.csv")
 
 FALLBACK_WATCHLIST = [
     "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "ICICIBANK.NS", "INFY.NS",
@@ -110,7 +114,7 @@ def scan_candidates(limit: int = 8) -> list[dict]:
 
                 last = float(close.iloc[-1])
                 vol_avg20 = float(vol.iloc[-21:-1].mean())
-                if last < 50 or vol_avg20 < 200_000:  # Basic liquidity filter
+                if last < 50 or vol_avg20 < 200_000:
                     continue
 
                 sma50 = float(close.rolling(50).mean().iloc[-1])
@@ -153,6 +157,24 @@ def scan_candidates(limit: int = 8) -> list[dict]:
 
     scored.sort(key=lambda x: x["score"], reverse=True)
     return scored[:limit]
+
+
+def log_signals(picks: list[dict]):
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    file_exists = LOG_PATH.exists()
+    today = datetime.now().strftime("%Y-%m-%d")
+    with open(LOG_PATH, "a", newline="") as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            writer.writerow([
+                "Date", "Stock", "Entry", "SL", "T1", "T2",
+                "Score", "Status", "Exit_Price", "PnL_Pct", "Updated_On",
+            ])
+        for p in picks:
+            writer.writerow([
+                today, p["stock"], p["entry"], p["stop"], p["t1"], p["t2"],
+                p["score"], "OPEN", "", "", today,
+            ])
 
 
 def ai_agent_brief(candidates: list[dict]) -> str | None:
@@ -200,6 +222,8 @@ def main():
             "*J.A.R.V.I.S. Desk*\nNo bullish breakout candidates matched today."
         )
         return
+
+    log_signals(picks)
 
     ai_note = ai_agent_brief(picks)
     if ai_note:
