@@ -1,17 +1,21 @@
-"""Free Morning Desk AI Agent tailored for J.A.R.V.I.S. Workspace.
+"""Free Automated Morning Desk AI Agent for J.A.R.V.I.S. — NSE Research Desktop.
 
-Workflow:
-1. Opens DESK_URL in headless Chromium (Playwright) and signs in via /login.html.
-2. Captures the Workspace landing screen.
-3. Opens the Screener tab, resets saved filters (optional), reads the full
-   results table, and computes exact 52-week high counts in Python.
-4. Opens the Desk ("Ask the desk") tab and queries deterministic chips such as
-   "Market breadth", "Top movers", and "My watchlist".
-5. Optionally captures any extra tabs listed in DESK_TABS.
-6. Sends all captured screenshots, text, and exact table stats to Google Gemini's
-   free tier to produce a concise morning desk briefing matching your format.
-7. Prints the briefing, saves it under output/, and optionally sends it to
-   Telegram via the free Bot API.
+Logs into your J.A.R.V.I.S. NSE Research Desktop in headless Chromium
+(Playwright), extracts live data across Workspace and NSE Screener:
+- Snapshot timestamp & total NSE stocks scored
+- NIFTY 50, NIFTY BANK, NSE IT, Midcap 50
+- Market breadth (advancing / declining)
+- Watchlist summary
+- Top movers (gainers & losers)
+- Bullish 5-session forecast leaders
+- Near 52W high count & top stocks (via Screener "Near 52W high" filter)
+- Highest historical hit-rate bullish setups (via Screener filters)
+
+Works 100% free with zero API key (deterministic Python formatter).
+If GEMINI_API_KEY is also configured, uses Gemini free tier to polish the
+briefing strictly from the extracted live data and screenshots.
+
+Optionally delivers daily at 8:30 AM IST via Telegram Bot API and/or Gmail SMTP.
 """
 
 from __future__ import annotations
@@ -33,150 +37,12 @@ from google.genai import types
 from playwright.sync_api import Page, TimeoutError as PlaywrightTimeout, sync_playwright
 
 
-def parse_pct(raw: str) -> Optional[float]:
-    cleaned = raw.replace(",", "").replace("\u2212", "-").replace("\u2013", "-")
-    m = re.search(r"([+-]?\d+(?:\.\d+)?)\s*%", cleaned)
-    return float(m.group(1)) if m else None
-
-
-def compute_screener_stats(page: Page) -> str:
-    """Extract Screener table rows and compute exact 52W-high counts."""
+def now_ist() -> dt.datetime:
     try:
-        rows_data = page.evaluate(
-            """() => {
-                const table = document.querySelector('table');
-                if (!table) return null;
-                const headers = Array.from(table.querySelectorAll('thead th'))
-                    .map(th => th.innerText.trim().toUpperCase());
-                const rows = Array.from(table.querySelectorAll('tbody tr')).map(tr =>
-                    Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim())
-                );
-                return { headers, rows };
-            }"""
-        )
-    except Exception:
-        return "Table parsing unavailable; rely on screenshot and screen text."
-
-    if not rows_data or not rows_data.get("rows"):
-        return "No HTML table detected on Screener tab; rely on screenshot and screen text."
-
-    headers: List[str] = rows_data["headers"]
-    rows: List[List[str]] = rows_data["rows"]
-
-    def find_col(*keywords: str) -> Optional[int]:
-        for idx, h in enumerate(headers):
-            if all(k in h for k in keywords):
-                return idx
-        return None
-
-    col_inst = find_col("INSTRUMENT") or 0
-    col_last = find_col("LAST")
-    col_1d = find_col("1D")
-    col_52w = find_col("52W")
-
-    parsed: List[Dict[str, object]] = []
-    nifty_line = None
-
-    for cells in rows:
-        if not cells or col_inst >= len(cells):
-            continue
-        inst_text = cells[col_inst].replace("\n", " | ")
-        upper = inst_text.upper()
-        last_val = cells[col_last] if col_last is not None and col_last < len(cells) else ""
-        chg_1d = cells[col_1d] if col_1d is not None and col_1d < len(cells) else ""
-        from_52w_raw = cells[col_52w] if col_52w is not None and col_52w < len(cells) else ""
-        from_52w = parse_pct(from_52w_raw)
-
-        if "NIFTY 50" in upper and ("INDICE" in upper or "INDEX" in upper or "^NSEI" in upper):
-            nifty_line = f"{inst_text} | LAST: {last_val} | 1D: {chg_1d} | FROM 52W HIGH: {from_52w_raw}"
-
-        lines = [ln.strip() for ln in cells[col_inst].splitlines() if ln.strip()]
-        display_name = lines[0] if lines else inst_text
-        ticker = lines[1].split("·")[0].strip() if len(lines) > 1 else display_name
-        is_nse_stock = ticker.upper().endswith(".NS")
-
-        parsed.append(
-            {
-                "name": display_name,
-                "ticker": ticker,
-                "is_nse_stock": is_nse_stock,
-                "last": last_val,
-                "chg_1d": chg_1d,
-                "from_52w": from_52w,
-                "from_52w_raw": from_52w_raw,
-            }
-        )
-
-    def summarize_group(label: str, items: List[Dict[str, object]]) -> List[str]:
-        with_52w = [r for r in items if r["from_52w"] is not None]
-        within_3 = [r for r in with_52w if r["from_52w"] >= -3.0]  # type: ignore[operator]
-        within_1 = [r for r in with_52w if r["from_52w"] >= -1.0]  # type: ignore[operator]
-        at_high = [r for r in with_52w if r["from_52w"] == 0.0]
-        return [
-            f"{label}: {len(with_52w)} rows with 52W% | within 3%: {len(within_3)} | "
-            f"within 1%: {len(within_1)} | at high (0.0%): {len(at_high)}"
-        ]
-
-    nse_stocks = [r for r in parsed if r["is_nse_stock"]]
-    summary_lines = [f"Total Screener rows parsed: {len(parsed)}"]
-    if nse_stocks:
-        summary_lines.extend(summarize_group("NSE stocks (.NS)", nse_stocks))
-    summary_lines.extend(summarize_group("All rows", parsed))
-
-    if nifty_line:
-        summary_lines.append(f"NIFTY 50 Index row: {nifty_line}")
-
-    target_pool = nse_stocks if nse_stocks else parsed
-    with_52w = [r for r in target_pool if r["from_52w"] is not None]
-    closest = sorted(with_52w, key=lambda r: float(r["from_52w"]), reverse=True)[:8]  # type: ignore[arg-type]
-    if closest:
-        top_str = "; ".join(
-            f"{r['ticker']} ({r['name']}) {r['last']} ({r['from_52w_raw']} from 52W high, 1D {r['chg_1d']})"
-            for r in closest
-        )
-        summary_lines.append(f"Closest to 52W high: {top_str}")
-
-    return "\n".join(summary_lines)
-
-
-def build_prompt(
-    screen_date_str: str,
-    tab_texts: List[Tuple[str, str]],
-    screener_stats: str,
-) -> str:
-    combined_text = "\n\n".join(
-        f"=== SCREEN / TAB: {name} ===\n{text[:15000]}" for name, text in tab_texts
-    )
-    return f"""You are a concise Indian equities morning desk assistant.
-Run date context: {screen_date_str}
-
-Read the attached screenshot(s), extracted screen text, and exact Python-computed Screener stats from the J.A.R.V.I.S. Workspace app.
-
-Write a tight, plain-text morning desk briefing matching this style:
-
-Morning desk — <Weekday> <D Mon YYYY>. NIFTY 50 <level> (<1D pct if shown>); <X> of <Y> <universe> sit within 3% of their 52-week high, <Z> within 1%. At/near high: <TICKER> (<price>, <dist%>), ... <Snapshot date line from top bar, e.g. NSE 28 Dec 2026 / US 29 Dec 2026.>
-
-Highlights from Desk / Screener:
-<1-2 compact lines summarizing top movers / market breadth / watchlist changes strictly from the screen.>
-
-Trade picks from the app, <close date>:
-<ONLY include "Bigger targets (0.6R)" and "80%+ hit rate" lines if those exact trade-pick sections are actually visible on screen! Otherwise write one short line: "No trade picks or targets shown on this screen (deterministic EOD facts only).">
-
-<One short status line for credits/team/plan badge if visible, e.g. Free plan / desk status.> Research, not investment advice.
-
-Strict rules:
-- Use ONLY numbers, tickers, snapshot dates, and statuses visibly present in the screenshot(s), extracted text, or Python-computed Screener stats below.
-- Prefer the Python-computed Screener counts when counting rows near 52-week highs.
-- Do NOT invent 0.6R targets, 80%+ hit-rate picks, stops, or credit counts if they are not on screen.
-- Preserve exact decimal precision and currency symbols shown in the app.
-- Plain text only (no markdown headers, no bullet points, no preamble).
-
-Python-computed Screener stats:
-{screener_stats}
-
-Extracted screen text:
-{combined_text}
-"""
+        tz = ZoneInfo("Asia/Kolkata")
+    except ZoneInfoNotFoundError:
+        tz = dt.timezone(dt.timedelta(hours=5, minutes=30), name="IST")
+    return dt.datetime.now(tz)
 
 
 def login_if_needed(page: Page, username: str, password: str) -> None:
@@ -189,8 +55,7 @@ def login_if_needed(page: Page, username: str, password: str) -> None:
 
     if not username or not password:
         raise RuntimeError(
-            "App redirected to the sign-in page, but DESK_USERNAME / DESK_PASSWORD "
-            "are not set in your .env file."
+            "App redirected to sign-in, but DESK_USERNAME / DESK_PASSWORD are not set."
         )
 
     user_input = page.get_by_label("Username")
@@ -214,13 +79,11 @@ def login_if_needed(page: Page, username: str, password: str) -> None:
 
 
 def click_nav_tab(page: Page, label: str) -> bool:
-    """Click a top navigation tab or button by exact label."""
     for locator in (
-        page.locator("header, nav").get_by_role("link", name=label, exact=True),
         page.locator("header, nav").get_by_role("button", name=label, exact=True),
+        page.locator("header, nav").get_by_role("link", name=label, exact=True),
         page.get_by_role("tab", name=label, exact=True),
         page.get_by_role("button", name=label, exact=True),
-        page.get_by_text(label, exact=True),
     ):
         if locator.count() > 0:
             locator.first.click()
@@ -229,133 +92,344 @@ def click_nav_tab(page: Page, label: str) -> bool:
     return False
 
 
-def capture_workspace(
-    page: Page,
-    reset_screener: bool,
-    desk_prompts: List[str],
-    extra_tabs: List[str],
-    wait_seconds: float,
-) -> Tuple[List[bytes], List[Tuple[str, str]], str]:
-    """Capture Workspace, Screener (with exact Python stats), Desk prompts, and extra tabs."""
-    page.wait_for_timeout(int(wait_seconds * 1000))
-
-    screenshots: List[bytes] = []
-    tab_texts: List[Tuple[str, str]] = []
-    screener_stats = "Screener tab not captured."
-
-    def grab(label: str) -> None:
-        screenshots.append(page.screenshot(full_page=True, type="png"))
-        body_text = page.locator("body").inner_text()
-        tab_texts.append((label, body_text))
-
-    # 1. Landing / Workspace screen
-    grab("Workspace")
-
-    # 2. Screener tab
-    if click_nav_tab(page, "Screener"):
-        page.wait_for_timeout(1500)
-        if reset_screener:
-            reset_btn = page.get_by_role("button", name="Reset", exact=True)
-            if reset_btn.count() > 0:
-                reset_btn.first.click()
-                page.wait_for_timeout(800)
-                run_btn = page.get_by_role("button", name="Run screen", exact=True)
-                if run_btn.count() > 0:
-                    run_btn.first.click()
+def click_visible_text_button(page: Page, label: str) -> bool:
+    """Click a visible filter chip / button / option inside the active view."""
+    for loc in (
+        page.get_by_role("button", name=label, exact=True),
+        page.get_by_text(label, exact=True),
+    ):
+        count = loc.count()
+        for i in range(count):
+            el = loc.nth(i)
+            try:
+                if el.is_visible():
+                    el.click()
                     page.wait_for_timeout(1200)
-        screener_stats = compute_screener_stats(page)
-        grab("Screener")
-        print("[diag_screener]\n" + tab_texts[-1][1][:2200] + "\n[/diag_screener]", file=sys.stderr)
-    else:
-        print("[warn] Screener tab not found.", file=sys.stderr)
-
-    # 3. Predictions tab ("Prediction Desk" — likely holds 0.6R / 80%+ hit-rate trade picks!)
-    if click_nav_tab(page, "Predictions"):
-        page.wait_for_timeout(1800)
-        grab("Predictions")
-        print("[diag_predictions]\n" + tab_texts[-1][1][:3000] + "\n[/diag_predictions]", file=sys.stderr)
-    else:
-        print("[warn] Predictions tab not found.", file=sys.stderr)
-
-    # 4. Optional Call log / extra tabs
-    if click_nav_tab(page, "Call log"):
-        page.wait_for_timeout(1000)
-        grab("Call log")
-        print("[diag_calllog]\n" + tab_texts[-1][1][:1200] + "\n[/diag_calllog]", file=sys.stderr)
-
-    for tab in extra_tabs:
-        tab = tab.strip()
-        if not tab or tab in {"Workspace", "Screener", "Predictions", "Call log"}:
-            continue
-        try:
-            if click_nav_tab(page, tab):
-                grab(tab)
-            else:
-                print(f"[warn] Extra tab not found on screen: {tab}", file=sys.stderr)
-        except PlaywrightTimeout:
-            print(f"[warn] Timed out switching to tab: {tab}", file=sys.stderr)
-
-    return screenshots, tab_texts, screener_stats
+                    return True
+            except Exception:
+                continue
+    return False
 
 
-def now_ist() -> dt.datetime:
+def read_visible_table(page: Page) -> Dict[str, object]:
+    """Read the largest currently visible HTML table (skips hidden tab tables)."""
     try:
-        tz = ZoneInfo("Asia/Kolkata")
-    except ZoneInfoNotFoundError:
-        tz = dt.timezone(dt.timedelta(hours=5, minutes=30), name="IST")
-    return dt.datetime.now(tz)
+        data = page.evaluate(
+            """() => {
+                const tables = Array.from(document.querySelectorAll('table')).filter(t => {
+                    const r = t.getBoundingClientRect();
+                    return r.width > 0 && r.height > 0 && t.offsetParent !== null;
+                });
+                if (!tables.length) return { headers: [], rows: [] };
+                // Pick the table with the most rows / columns
+                tables.sort((a, b) => {
+                    const sa = a.querySelectorAll('tbody tr').length * Math.max(1, a.querySelectorAll('thead th').length);
+                    const sb = b.querySelectorAll('tbody tr').length * Math.max(1, b.querySelectorAll('thead th').length);
+                    return sb - sa;
+                });
+                const t = tables[0];
+                const headers = Array.from(t.querySelectorAll('thead th')).map(th => th.innerText.trim().toUpperCase());
+                const rows = Array.from(t.querySelectorAll('tbody tr')).map(tr =>
+                    Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim().replace(/\\s+/g, ' '))
+                );
+                return { headers, rows };
+            }"""
+        )
+        return data or {"headers": [], "rows": []}
+    except Exception:
+        return {"headers": [], "rows": []}
 
 
-def build_deterministic_briefing(
-    now: dt.datetime,
-    tab_texts: List[Tuple[str, str]],
-    screener_stats: str,
-) -> str:
-    date_label = f"{now.strftime('%A')} {now.day} {now.strftime('%b %Y')}"
-    text_by_tab = dict(tab_texts)
+def extract_match_count(text: str) -> Optional[str]:
+    m = re.search(r"(\d[\d,]*)\s+stocks?\s+match", text, flags=re.IGNORECASE)
+    return m.group(1) if m else None
 
-    # Pull snapshot date line from top bar text if present
-    snapshot_line = ""
-    for body in text_by_tab.values():
-        m = re.search(r"EOD snapshot[^\n]{0,80}", body, flags=re.IGNORECASE)
-        if m:
-            snapshot_line = m.group(0).strip()
+
+def parse_workspace_text(text: str) -> Dict[str, object]:
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+    def find_after(label: str, count: int = 3) -> List[str]:
+        target = label.upper()
+        for i, ln in enumerate(lines):
+            if ln.upper() == target:
+                return lines[i + 1 : i + 1 + count]
+        return []
+
+    snap_match = re.search(r"Live NSE snapshot[^\n]+", text, flags=re.IGNORECASE)
+    if not snap_match:
+        snap_match = re.search(r"NSE\s*·\s*\d[\d,]*\s*stocks[^\n]+", text, flags=re.IGNORECASE)
+    snapshot = snap_match.group(0).strip() if snap_match else ""
+
+    total_m = re.search(r"(\d[\d,]*)\s+stocks\s+scored", text, flags=re.IGNORECASE)
+    total_stocks = total_m.group(1) if total_m else ""
+
+    nifty = find_after("NIFTY 50", 3)
+    bank = find_after("NIFTY BANK", 3)
+    breadth = find_after("MARKET BREADTH", 2)
+    nse_it = find_after("NSE IT", 2)
+
+    midcap = ""
+    for ln in lines:
+        if ln.upper().startswith("MIDCAP 50"):
+            midcap = ln
             break
 
-    lines = [f"Morning desk — {date_label}.", "", screener_stats.strip()]
-    if snapshot_line:
-        lines.append(snapshot_line)
+    # Extract top movers (between "What changed — top movers" and "Forecast leaders")
+    movers: List[str] = []
+    try:
+        start = next(i for i, ln in enumerate(lines) if "what changed" in ln.lower())
+        end = next(i for i in range(start + 1, len(lines)) if "forecast leaders" in lines[i].lower())
+        block = [ln for ln in lines[start + 1 : end] if ln.lower() != "latest session"]
+        i = 0
+        while i + 3 < len(block) and len(movers) < 8:
+            ticker, _name, price, pct = block[i], block[i + 1], block[i + 2], block[i + 3]
+            if re.match(r"^[A-Z0-9&-]{2,15}$", ticker) and "%" in pct:
+                movers.append(f"{ticker} {pct} ({price})")
+                i += 4
+            else:
+                i += 1
+    except StopIteration:
+        pass
 
-    desk_body = text_by_tab.get("Desk", "").strip()
-    if desk_body:
-        # Keep the concise answer portion after the heading/intro when available
-        lines.extend(["", "Desk highlights:", desk_body[:1500].strip()])
+    # Extract forecast leaders (between "Forecast leaders" and "Recent notes")
+    leaders: List[str] = []
+    try:
+        start = next(i for i, ln in enumerate(lines) if "forecast leaders" in ln.lower())
+        end = next(
+            (i for i in range(start + 1, len(lines)) if "recent notes" in lines[i].lower()),
+            min(len(lines), start + 45),
+        )
+        block = [ln for ln in lines[start + 1 : end] if ln.lower() != "model"]
+        i = 0
+        while i + 3 < len(block) and len(leaders) < 6:
+            ticker, _name, move5d, hit = block[i], block[i + 1], block[i + 2], block[i + 3]
+            if re.match(r"^[A-Z0-9&-]{2,15}$", ticker) and "5D" in move5d.upper():
+                leaders.append(f"{ticker} {move5d} ({hit})")
+                i += 4
+            else:
+                i += 1
+    except StopIteration:
+        pass
 
-    lines.extend(["", "Research, not investment advice."])
-    return "\n".join(lines).strip()
+    return {
+        "snapshot": snapshot,
+        "total_stocks": total_stocks,
+        "nifty": nifty,
+        "bank": bank,
+        "breadth": breadth,
+        "nse_it": nse_it,
+        "midcap": midcap,
+        "movers": movers,
+        "leaders": leaders,
+    }
 
 
-def generate_briefing(
+def format_screener_rows(table: Dict[str, object], limit: int = 6) -> List[str]:
+    headers: List[str] = table.get("headers", [])  # type: ignore[assignment]
+    rows: List[List[str]] = table.get("rows", [])  # type: ignore[assignment]
+    if not rows:
+        return []
+
+    def col(*keys: str) -> Optional[int]:
+        for idx, h in enumerate(headers):
+            if any(k in h for k in keys):
+                return idx
+        return None
+
+    c_stock = col("STOCK", "INSTRUMENT")
+    c_stock = 0 if c_stock is None else c_stock
+    c_price = col("PRICE", "LAST")
+    c_1d = col("1D")
+    c_52w = col("52W")
+    c_sig = col("SIGNAL")
+    c_fc = col("FORECAST", "5D")
+    c_hit = col("HIT")
+
+    out: List[str] = []
+    for cells in rows[:limit]:
+        if c_stock >= len(cells):
+            continue
+        # Extract short ticker from first token if uppercase
+        raw_stock = cells[c_stock].strip()
+        ticker = raw_stock.split()[0] if raw_stock else ""
+        parts = [ticker]
+        if c_price is not None and c_price < len(cells) and cells[c_price]:
+            parts.append(cells[c_price])
+        if c_1d is not None and c_1d < len(cells) and cells[c_1d]:
+            parts.append(f"1D {cells[c_1d]}")
+        if c_52w is not None and c_52w < len(cells) and cells[c_52w]:
+            parts.append(f"52W {cells[c_52w]}")
+        if c_fc is not None and c_fc < len(cells) and cells[c_fc]:
+            parts.append(f"5D {cells[c_fc]}")
+        if c_hit is not None and c_hit < len(cells) and cells[c_hit]:
+            parts.append(f"hit {cells[c_hit]}")
+        elif c_sig is not None and c_sig < len(cells) and cells[c_sig]:
+            parts.append(cells[c_sig])
+        out.append(" ".join(parts))
+    return out
+
+
+def format_watchlist(table: Dict[str, object]) -> List[str]:
+    rows: List[List[str]] = table.get("rows", [])  # type: ignore[assignment]
+    out: List[str] = []
+    for cells in rows:
+        if len(cells) < 3:
+            continue
+        ticker = cells[0].split()[0]
+        price = cells[1]
+        chg_1d = cells[2]
+        signal = ""
+        for cell in cells[3:]:
+            if any(k in cell.upper() for k in ("BULLISH", "BEARISH", "FLAT")):
+                signal = cell.replace("✕", "").strip()
+                break
+        entry = f"{ticker} {price} ({chg_1d})" + (f" [{signal}]" if signal else "")
+        out.append(entry)
+    return out
+
+
+def collect_desk_data(page: Page, wait_seconds: float) -> Tuple[Dict[str, object], List[bytes], str]:
+    page.wait_for_timeout(int(wait_seconds * 1000))
+    screenshots: List[bytes] = []
+
+    # 1. Workspace (live indices, breadth, watchlist, top movers, forecast leaders)
+    ws_text = page.locator("body").inner_text()
+    ws_table = read_visible_table(page)
+    ws = parse_workspace_text(ws_text)
+    ws["watchlist"] = format_watchlist(ws_table)
+    screenshots.append(page.screenshot(full_page=True, type="png"))
+
+    # 2. Screener -> "Near 52W high" filter
+    near_52w_count = None
+    near_52w_rows: List[str] = []
+    hit_rate_rows: List[str] = []
+    screener_text = ""
+
+    if click_nav_tab(page, "Screener"):
+        page.wait_for_timeout(1500)
+        # Near 52W high
+        if click_visible_text_button(page, "Near 52W high"):
+            page.wait_for_timeout(1000)
+            screener_text = page.locator("body").inner_text()
+            near_52w_count = extract_match_count(screener_text)
+            near_52w_rows = format_screener_rows(read_visible_table(page), limit=6)
+            screenshots.append(page.screenshot(full_page=False, type="png"))
+
+        # Bullish forecast sorted by Historical hit rate
+        if click_visible_text_button(page, "Bullish forecast"):
+            page.wait_for_timeout(800)
+            # Try selecting "Historical hit rate" sort option (button or <select>)
+            try:
+                selects = page.locator("select")
+                for i in range(selects.count()):
+                    sel = selects.nth(i)
+                    if sel.is_visible():
+                        opts = sel.locator("option").all_inner_texts()
+                        if any("hit rate" in o.lower() for o in opts):
+                            match_opt = next(o for o in opts if "hit rate" in o.lower())
+                            sel.select_option(label=match_opt)
+                            page.wait_for_timeout(1000)
+                            break
+            except Exception:
+                pass
+            click_visible_text_button(page, "Historical hit rate")
+            page.wait_for_timeout(800)
+            hit_rate_rows = format_screener_rows(read_visible_table(page), limit=5)
+
+    data = {
+        **ws,
+        "near_52w_count": near_52w_count,
+        "near_52w_rows": near_52w_rows,
+        "hit_rate_rows": hit_rate_rows,
+    }
+    raw_text = f"=== WORKSPACE ===\n{ws_text[:10000]}\n\n=== SCREENER ===\n{screener_text[:6000]}"
+    return data, screenshots, raw_text
+
+
+def build_deterministic_briefing(now: dt.datetime, data: Dict[str, object]) -> str:
+    date_str = f"{now.strftime('%A')} {now.day} {now.strftime('%b %Y')}"
+
+    nifty = data.get("nifty") or []
+    bank = data.get("bank") or []
+    nse_it = data.get("nse_it") or []
+    breadth = data.get("breadth") or []
+    midcap = data.get("midcap") or ""
+    total = data.get("total_stocks") or ""
+    near_count = data.get("near_52w_count")
+    snapshot = data.get("snapshot") or ""
+
+    idx_parts: List[str] = []
+    if len(nifty) >= 2:
+        idx_parts.append(f"NIFTY 50 {nifty[0]} ({nifty[1]})")
+    if len(bank) >= 2:
+        idx_parts.append(f"NIFTY BANK {bank[0]} ({bank[1]})")
+    if len(nse_it) >= 2:
+        idx_parts.append(f"NSE IT {nse_it[0]} ({nse_it[1]})")
+    if midcap:
+        idx_parts.append(midcap)
+
+    p1 = f"Morning desk — {date_str}."
+    if idx_parts:
+        p1 += " " + "; ".join(idx_parts) + "."
+    if breadth:
+        b_line = f" Breadth: {breadth[0]} adv/dec"
+        if total:
+            b_line += f" across {total} stocks"
+        p1 += b_line + "."
+    if near_count:
+        p1 += f" Near 52W high: {near_count} stocks."
+    if snapshot:
+        p1 += f" ({snapshot})"
+
+    sections = [p1]
+
+    near_rows: List[str] = data.get("near_52w_rows") or []  # type: ignore[assignment]
+    if near_rows:
+        sections.append("Near 52W high (top rows): " + "; ".join(near_rows) + ".")
+
+    movers: List[str] = data.get("movers") or []  # type: ignore[assignment]
+    if movers:
+        sections.append("Top movers: " + "; ".join(movers) + ".")
+
+    leaders: List[str] = data.get("leaders") or []  # type: ignore[assignment]
+    if leaders:
+        sections.append("Bullish 5D forecast leaders: " + "; ".join(leaders) + ".")
+
+    hit_rows: List[str] = data.get("hit_rate_rows") or []  # type: ignore[assignment]
+    if hit_rows:
+        sections.append("Highest hit-rate bullish setups: " + "; ".join(hit_rows) + ".")
+
+    watchlist: List[str] = data.get("watchlist") or []  # type: ignore[assignment]
+    if watchlist:
+        sections.append("Watchlist: " + "; ".join(watchlist) + ".")
+
+    sections.append("Statistical projections from J.A.R.V.I.S. — research, not investment advice.")
+    return "\n\n".join(sections)
+
+
+def polish_with_gemini(
     api_key: str,
     model_name: str,
+    draft: str,
     screenshots: List[bytes],
-    tab_texts: List[Tuple[str, str]],
-    screener_stats: str,
+    raw_text: str,
 ) -> str:
     client = genai.Client(api_key=api_key)
-    now = now_ist()
-    today_str = f"{now.strftime('%A')} {now.day} {now.strftime('%b %Y')} (IST)"
-    prompt = build_prompt(today_str, tab_texts, screener_stats)
+    prompt = f"""Format the live J.A.R.V.I.S. morning desk data below into a crisp, plain-text Indian equities morning briefing.
+Keep every number, ticker, percentage, and date 100% identical to the draft/raw text — do NOT invent any price, stop, target, or pick.
+Keep it compact (no markdown headers, no bullet lists). End with: "Research, not investment advice."
 
+Draft summary:
+{draft}
+
+Raw app excerpt:
+{raw_text[:8000]}
+"""
     contents: List[object] = [prompt]
-    for png in screenshots:
+    for png in screenshots[:2]:
         contents.append(types.Part.from_bytes(data=png, mime_type="image/png"))
-
-    response = client.models.generate_content(
-        model=model_name,
-        contents=contents,
-    )
-    return (response.text or "").strip()
+    resp = client.models.generate_content(model=model_name, contents=contents)
+    return (resp.text or draft).strip()
 
 
 def send_telegram(bot_token: str, chat_id: str, message: str) -> None:
@@ -406,13 +480,6 @@ def main() -> int:
     gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
     gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
     wait_seconds = float(os.getenv("DESK_WAIT_SECONDS", "3"))
-    reset_screener = os.getenv("RESET_SCREENER_FILTERS", "true").lower() == "true"
-    desk_prompts = [
-        p.strip()
-        for p in os.getenv("DESK_PROMPTS", "Market breadth,Top movers,My watchlist").split(",")
-        if p.strip()
-    ]
-    extra_tabs = [t.strip() for t in os.getenv("DESK_TABS", "").split(",") if t.strip()]
     headless = os.getenv("HEADLESS", "true").lower() != "false"
     save_debug = os.getenv("SAVE_DEBUG_SCREENSHOT", "false").lower() == "true"
 
@@ -437,29 +504,25 @@ def main() -> int:
         try:
             page.goto(desk_url, wait_until="domcontentloaded", timeout=30000)
             login_if_needed(page, username, password)
-            screenshots, tab_texts, screener_stats = capture_workspace(
-                page, reset_screener, desk_prompts, extra_tabs, wait_seconds
-            )
+            data, screenshots, raw_text = collect_desk_data(page, wait_seconds)
         finally:
             browser.close()
 
+    now = now_ist()
     out_dir = Path("output")
     out_dir.mkdir(exist_ok=True)
-    now = now_ist()
     stamp = now.strftime("%Y-%m-%d_%H%M_IST")
 
     if save_debug:
-        for idx, (png, (label, _)) in enumerate(zip(screenshots, tab_texts), start=1):
-            safe_label = re.sub(r"[^a-zA-Z0-9_-]+", "_", label.lower())
-            (out_dir / f"screen_{stamp}_{idx}_{safe_label}.png").write_bytes(png)
+        for idx, png in enumerate(screenshots, start=1):
+            (out_dir / f"screen_{stamp}_{idx}.png").write_bytes(png)
 
+    briefing = build_deterministic_briefing(now, data)
     if gemini_api_key:
-        briefing = generate_briefing(
-            gemini_api_key, gemini_model, screenshots, tab_texts, screener_stats
-        )
-    else:
-        print("[info] GEMINI_API_KEY not set; using deterministic Python briefing.", file=sys.stderr)
-        briefing = build_deterministic_briefing(now, tab_texts, screener_stats)
+        try:
+            briefing = polish_with_gemini(gemini_api_key, gemini_model, briefing, screenshots, raw_text)
+        except Exception as exc:
+            print(f"[warn] Gemini polish failed, using deterministic briefing: {exc}", file=sys.stderr)
 
     out_file = out_dir / f"briefing_{stamp}.txt"
     out_file.write_text(briefing + "\n", encoding="utf-8")
@@ -478,10 +541,7 @@ def main() -> int:
     if delivered:
         print(f"\n[ok] Sent via {', '.join(delivered)} and saved to {out_file}", file=sys.stderr)
     else:
-        print(
-            f"\n[warn] No Telegram or Email credentials set; only saved to {out_file}",
-            file=sys.stderr,
-        )
+        print(f"\n[info] Saved to {out_file} (add Telegram or Email secrets to auto-send).", file=sys.stderr)
 
     return 0
 
