@@ -40,28 +40,11 @@ CELL_BORDER = Border(left=THIN_GRAY, right=THIN_GRAY, top=THIN_GRAY, bottom=THIN
 HEADER_BORDER = Border(left=THIN_GRAY, right=THIN_GRAY, top=MED_NAVY, bottom=MED_NAVY)
 
 
-def fetch_latest_close(ticker: str) -> float | None:
-    try:
-        hist = yf.download(
-            ticker, period="5d", interval="1d", progress=False, auto_adjust=False
-        )
-        if hist.empty:
-            return None
-        if isinstance(hist.columns, pd.MultiIndex):
-            hist.columns = hist.columns.get_level_values(0)
-        close_series = hist["Close"].dropna()
-        if close_series.empty:
-            return None
-        return round(float(close_series.iloc[-1]), 2)
-    except Exception as e:
-        print(f"Price fetch error for {ticker}: {e}")
-        return None
-
-
 def grade_and_price_calls(df: pd.DataFrame) -> pd.DataFrame:
     today = datetime.now().strftime("%Y-%m-%d")
-    if "CMP" not in df.columns:
-        df["CMP"] = ""
+    for col in ("CMP", "Price_Date"):
+        if col not in df.columns:
+            df[col] = ""
 
     for idx, row in df.iterrows():
         ticker = f"{row['Stock']}.NS"
@@ -80,28 +63,37 @@ def grade_and_price_calls(df: pd.DataFrame) -> pd.DataFrame:
             if isinstance(hist.columns, pd.MultiIndex):
                 hist.columns = hist.columns.get_level_values(0)
 
+            close_series = hist["Close"].dropna()
+            if close_series.empty:
+                continue
+
+            bar_date = pd.Timestamp(close_series.index[-1]).strftime("%Y-%m-%d")
             high = float(hist["High"].iloc[-1])
             low = float(hist["Low"].iloc[-1])
-            close = round(float(hist["Close"].iloc[-1]), 2)
+            close = round(float(close_series.iloc[-1]), 2)
+
             df.at[idx, "CMP"] = close
+            df.at[idx, "Price_Date"] = bar_date
 
             if status == "OPEN":
                 if low <= sl:
                     df.at[idx, "Status"] = "SL HIT"
                     df.at[idx, "Exit_Price"] = round(sl, 2)
                     df.at[idx, "PnL_Pct"] = round(((sl - entry) / entry) * 100, 2)
+                    df.at[idx, "Updated_On"] = today
                 elif high >= t2:
                     df.at[idx, "Status"] = "T2 HIT"
                     df.at[idx, "Exit_Price"] = round(t2, 2)
                     df.at[idx, "PnL_Pct"] = round(((t2 - entry) / entry) * 100, 2)
+                    df.at[idx, "Updated_On"] = today
                 elif high >= t1:
                     df.at[idx, "Status"] = "T1 HIT"
                     df.at[idx, "Exit_Price"] = round(t1, 2)
                     df.at[idx, "PnL_Pct"] = round(((t1 - entry) / entry) * 100, 2)
+                    df.at[idx, "Updated_On"] = today
                 else:
-                    df.at[idx, "Exit_Price"] = close
+                    df.at[idx, "Exit_Price"] = ""
                     df.at[idx, "PnL_Pct"] = round(((close - entry) / entry) * 100, 2)
-                df.at[idx, "Updated_On"] = today
         except Exception as e:
             print(f"Error grading {ticker}: {e}")
     return df
@@ -123,7 +115,6 @@ def build_styled_excel(df: pd.DataFrame) -> dict:
     XLSX_PATH.parent.mkdir(parents=True, exist_ok=True)
     wb = openpyxl.Workbook()
 
-    # ---------------- Sheet 1: Summary ----------------
     ws = wb.active
     ws.title = "Summary"
     ws.views.sheetView[0].showGridLines = True
@@ -135,14 +126,21 @@ def build_styled_excel(df: pd.DataFrame) -> dict:
     ws["A1"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[1].height = 30
 
+    latest_bar = (
+        str(df["Price_Date"].dropna().astype(str).replace("", pd.NA).dropna().max())
+        if "Price_Date" in df.columns and not df.empty
+        else "N/A"
+    )
     ws.merge_cells("A2:G2")
-    ws["A2"] = f"Generated: {datetime.now().strftime('%d %b %Y, %I:%M %p IST')}  |  Universe: NSE Equity"
+    ws["A2"] = (
+        f"Generated: {datetime.now().strftime('%d %b %Y, %I:%M %p IST')}  |  "
+        f"Candle Date: {latest_bar}  |  Universe: NSE Equity"
+    )
     ws["A2"].fill = SLATE_FILL
     ws["A2"].font = SUB_FONT
     ws["A2"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[2].height = 20
 
-    # KPI Summary Block (Rows 4-5)
     kpis = [
         ("Total Signals", len(df), "0"),
         ("Open Calls", len(open_calls), "0"),
@@ -180,16 +178,7 @@ def build_styled_excel(df: pd.DataFrame) -> dict:
                 val_cell.fill = RED_FILL
                 val_cell.font = RED_FONT
 
-    # Stock Performance Table (starts Row 8)
-    headers = [
-        "Stock",
-        "Result",
-        "Entry",
-        "CMP",
-        "Exit Price",
-        "Delta %",
-        "Status",
-    ]
+    headers = ["Stock", "Result", "Entry", "CMP", "Exit Price", "Delta %", "Status"]
     ws.row_dimensions[8].height = 24
     for col_idx, h in enumerate(headers, start=1):
         c = ws.cell(row=8, column=col_idx, value=h)
@@ -205,32 +194,39 @@ def build_styled_excel(df: pd.DataFrame) -> dict:
         ws.row_dimensions[r_offset].height = 21
         status = str(row.get("Status", "OPEN"))
         entry = float(pd.to_numeric(row.get("Entry"), errors="coerce") or 0.0)
-        cmp_val = pd.to_numeric(row.get("CMP"), errors="coerce")
-        cmp_price = float(cmp_val) if pd.notna(cmp_val) else entry
-        exit_val = pd.to_numeric(row.get("Exit_Price"), errors="coerce")
-        exit_price = float(exit_val) if pd.notna(exit_val) else cmp_price
+        cmp_num = pd.to_numeric(row.get("CMP"), errors="coerce")
+        has_cmp = pd.notna(cmp_num)
+        cmp_price = float(cmp_num) if has_cmp else None
+
+        exit_num = pd.to_numeric(row.get("Exit_Price"), errors="coerce")
+        exit_price = float(exit_num) if pd.notna(exit_num) else None
 
         if status in ("T1 HIT", "T2 HIT"):
             result = "RIGHT"
             badge_fill, badge_font = GREEN_FILL, GREEN_FONT
-            delta_pct = (exit_price - entry) / entry if entry else 0.0
+            ref_price = exit_price if exit_price is not None else cmp_price
+            delta_pct = ((ref_price - entry) / entry) if (ref_price is not None and entry) else 0.0
+            exit_cell_val = round(exit_price, 2) if exit_price is not None else "—"
         elif status == "SL HIT":
             result = "WRONG"
             badge_fill, badge_font = RED_FILL, RED_FONT
-            delta_pct = (exit_price - entry) / entry if entry else 0.0
+            ref_price = exit_price if exit_price is not None else cmp_price
+            delta_pct = ((ref_price - entry) / entry) if (ref_price is not None and entry) else 0.0
+            exit_cell_val = round(exit_price, 2) if exit_price is not None else "—"
         else:
             result = "OPEN"
             badge_fill, badge_font = OPEN_FILL, OPEN_FONT
-            delta_pct = (cmp_price - entry) / entry if entry else 0.0
+            delta_pct = ((cmp_price - entry) / entry) if (cmp_price is not None and entry) else 0.0
+            exit_cell_val = "—"
 
         row_fill = ZEBRA_FILL if r_offset % 2 == 1 else PatternFill(fill_type=None)
         values = [
             str(row.get("Stock", "")),
             result,
             round(entry, 2),
-            round(cmp_price, 2),
-            round(exit_price, 2),
-            round(delta_pct, 4),
+            round(cmp_price, 2) if cmp_price is not None else "—",
+            exit_cell_val,
+            round(delta_pct, 4) if cmp_price is not None or exit_price is not None else "—",
             status,
         ]
 
@@ -250,15 +246,21 @@ def build_styled_excel(df: pd.DataFrame) -> dict:
                 cell.fill = badge_fill
                 cell.alignment = Alignment(horizontal="center", vertical="center")
             elif col_idx in (3, 4, 5):
-                cell.number_format = "₹#,##0.00"
-                cell.alignment = Alignment(horizontal="right", vertical="center")
+                if isinstance(val, (int, float)):
+                    cell.number_format = "₹#,##0.00"
+                    cell.alignment = Alignment(horizontal="right", vertical="center")
+                else:
+                    cell.alignment = Alignment(horizontal="center", vertical="center")
             elif col_idx == 6:
-                cell.number_format = "+0.00%;-0.00%;0.00%"
-                cell.alignment = Alignment(horizontal="right", vertical="center")
-                if delta_pct > 0:
-                    cell.font = GREEN_FONT
-                elif delta_pct < 0:
-                    cell.font = RED_FONT
+                if isinstance(val, (int, float)):
+                    cell.number_format = "+0.00%;-0.00%;0.00%"
+                    cell.alignment = Alignment(horizontal="right", vertical="center")
+                    if val > 0:
+                        cell.font = GREEN_FONT
+                    elif val < 0:
+                        cell.font = RED_FONT
+                else:
+                    cell.alignment = Alignment(horizontal="center", vertical="center")
             else:
                 cell.alignment = Alignment(horizontal="left", vertical="center")
 
@@ -267,7 +269,6 @@ def build_styled_excel(df: pd.DataFrame) -> dict:
     for col_idx, width in col_widths.items():
         ws.column_dimensions[openpyxl.utils.get_column_letter(col_idx)].width = width
 
-    # ---------------- Sheet 2: Trade Log ----------------
     ws2 = wb.create_sheet(title="Trade Log")
     ws2.views.sheetView[0].showGridLines = True
     log_cols = list(df.columns)
@@ -281,7 +282,8 @@ def build_styled_excel(df: pd.DataFrame) -> dict:
 
     for r_idx, (_, row) in enumerate(df.iterrows(), start=2):
         for col_idx, col_name in enumerate(log_cols, start=1):
-            c = ws2.cell(row=r_idx, column=col_idx, value=row[col_name])
+            val = row[col_name]
+            c = ws2.cell(row=r_idx, column=col_idx, value="" if pd.isna(val) else val)
             c.font = TEXT_FONT
             c.border = CELL_BORDER
             if r_idx % 2 == 1:
