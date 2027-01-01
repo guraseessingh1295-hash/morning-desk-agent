@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S. — Crypto Desk (4H)</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #121821;
+      --border: #202a36;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #2ea043;
+      --red: #f85149;
+      --blue: #58a6ff;
+      --amber: #d29922;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.15rem; font-weight: 700; }
+    .subtitle { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .nav {
+      display: flex;
+      gap: 8px;
+    }
+    .nav a {
+      text-decoration: none;
+      font-size: 0.8rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--card);
+    }
+    .nav a.active {
+      background: var(--blue);
+      color: #0b0f14;
+      border-color: var(--blue);
+      font-weight: 600;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 640px;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .badge-open { background: rgba(88,166,255,0.15); color: var(--blue); }
+    .badge-right { background: rgba(46,160,67,0.2); color: #56d364; }
+    .badge-wrong { background: rgba(248,81,73,0.2); color: var(--red); }
+    .pos { color: #56d364; }
+    .neg { color: var(--red); }
+    .empty {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    footer {
+      margin-top: 14px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>J.A.R.V.I.S. — Crypto Desk (4H)</h1>
+      <div class="subtitle">Agent 2 · 24/7 Automated Scanner · Source: <code>data/crypto_log.csv</code></div>
+    </div>
+    <nav class="nav">
+      <a href="index.html">NSE Desk</a>
+      <a href="crypto.html" class="active">Crypto 4H</a>
+    </nav>
+  </header>
+
+  <section class="stats">
+    <div class="stat-card">
+      <div class="stat-label">Total Calls</div>
+      <div class="stat-value" id="stat-total">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Open Positions</div>
+      <div class="stat-value" id="stat-open">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Closed (W / L)</div>
+      <div class="stat-value" id="stat-wl">0 / 0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-value" id="stat-wr">—</div>
+    </div>
+  </section>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date (UTC)</th>
+          <th>Pair</th>
+          <th>Status</th>
+          <th>Entry</th>
+          <th>CMP</th>
+          <th>SL</th>
+          <th>T1</th>
+          <th>Delta %</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="9" class="empty">Loading crypto_log.csv…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    <span id="last-updated">Auto-updates every 4 hours via GitHub Actions</span>
+    <span><a href="data/crypto_log.csv" style="color:var(--blue);text-decoration:none;">Download CSV</a></span>
+  </footer>
+
+  <script>
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(",").map(h => h.trim());
+      return lines.slice(1).map(line => {
+        const vals = line.split(",").map(v => v.trim());
+        const obj = {};
+        headers.forEach((h, i) => obj[h] = vals[i] || "");
+        return obj;
+      });
+    }
+
+    function badgeClass(res) {
+      if (res === "RIGHT") return "badge badge-right";
+      if (res === "WRONG") return "badge badge-wrong";
+      return "badge badge-open";
+    }
+
+    async function load() {
+      try {
+        const res = await fetch("data/crypto_log.csv?t=" + Date.now());
+        if (!res.ok) throw new Error("CSV not found");
+        const text = await res.text();
+        const data = parseCSV(text).reverse();
+
+        const open = data.filter(r => r.Result === "OPEN").length;
+        const wins = data.filter(r => r.Result === "RIGHT").length;
+        const losses = data.filter(r => r.Result === "WRONG").length;
+        const closed = wins + losses;
+
+        document.getElementById("stat-total").textContent = data.length;
+        document.getElementById("stat-open").textContent = open;
+        document.getElementById("stat-wl").textContent = `${wins} / ${losses}`;
+        document.getElementById("stat-wr").textContent = closed ? `${((wins / closed) * 100).toFixed(1)}%` : "—";
+
+        const tbody = document.getElementById("rows");
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="empty">No 4H crypto breakouts triggered yet. Agent 2 checks every 4 hours.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.map(r => {
+          const dNum = parseFloat((r.Delta_Pct || "0").replace("%", ""));
+          const dCls = isNaN(dNum) ? "" : dNum > 0 ? "pos" : dNum < 0 ? "neg" : "";
+          return `
+            <tr>
+              <td>${r.Date_UTC}</td>
+              <td><strong>${r.Ticker}</strong></td>
+              <td><span class="${badgeClass(r.Result)}">${r.Result}</span></td>
+              <td>${r.Entry}</td>
+              <td>${r.CMP}</td>
+              <td>${r.SL}</td>
+              <td>${r.T1}</td>
+              <td class="${dCls}">${r.Delta_Pct || "0.00%"}</td>
+              <td style="color:var(--muted)">${r.Notes || ""}</td>
+            </tr>
+          `;
+        }).join("");
+      } catch (err) {
+        document.getElementById("rows").innerHTML =
+          '<tr><td colspan="9" class="empty">Could not load <code>data/crypto_log.csv</code> yet. Run Crypto Breakout Desk once in Actions.</td></tr>';
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
