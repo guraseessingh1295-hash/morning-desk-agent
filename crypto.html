@@ -4,59 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>J.A.R.V.I.S. — Crypto Desk (4H)</title>
+  <link rel="stylesheet" href="theme.css" />
   <style>
-    :root {
-      --bg: #0b0f14;
-      --card: #121821;
-      --border: #202a36;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --green: #2ea043;
-      --red: #f85149;
-      --blue: #58a6ff;
-      --amber: #d29922;
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
       padding: 16px;
-      max-width: 960px;
-      margin: 0 auto;
     }
     header {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
       gap: 12px;
       margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
     }
-    h1 { font-size: 1.15rem; font-weight: 700; }
-    .subtitle { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-    .nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .nav a {
-      text-decoration: none;
-      font-size: 0.8rem;
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      color: var(--text);
-      background: var(--card);
-    }
-    .nav a.active {
-      background: var(--blue);
-      color: #0b0f14;
-      border-color: var(--blue);
-      font-weight: 600;
-    }
+    h1 { font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
+    .subtitle { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
     .stats {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -67,17 +30,15 @@
       .stats { grid-template-columns: repeat(2, 1fr); }
     }
     .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
       padding: 12px;
     }
-    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
     .table-wrap {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
       overflow-x: auto;
     }
     table {
@@ -89,10 +50,10 @@
     th, td {
       padding: 10px 12px;
       text-align: left;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-subtle);
       white-space: nowrap;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; }
+    th { color: var(--text-muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; background: var(--bg-obsidian); }
     tr:last-child td { border-bottom: none; }
     .badge {
       display: inline-block;
@@ -101,21 +62,21 @@
       font-size: 0.7rem;
       font-weight: 700;
     }
-    .badge-open { background: rgba(88,166,255,0.15); color: var(--blue); }
-    .badge-right { background: rgba(46,160,67,0.2); color: #56d364; }
-    .badge-wrong { background: rgba(248,81,73,0.2); color: var(--red); }
-    .pos { color: #56d364; }
-    .neg { color: var(--red); }
+    .badge-open { background: var(--gold-soft); color: var(--gold-accent); border: 1px solid rgba(212, 175, 106, 0.35); }
+    .badge-right { background: rgba(86, 194, 136, 0.16); color: var(--status-win); border: 1px solid rgba(86, 194, 136, 0.35); }
+    .badge-wrong { background: rgba(229, 107, 111, 0.16); color: var(--status-loss); border: 1px solid rgba(229, 107, 111, 0.35); }
+    .pos { color: var(--status-win); }
+    .neg { color: var(--status-loss); }
     .empty {
       padding: 28px 16px;
       text-align: center;
-      color: var(--muted);
+      color: var(--text-muted);
       font-size: 0.88rem;
     }
     footer {
       margin-top: 14px;
       font-size: 0.74rem;
-      color: var(--muted);
+      color: var(--text-muted);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
@@ -123,63 +84,66 @@
     }
   </style>
 </head>
-<body>
-  <header>
-    <div>
-      <h1>J.A.R.V.I.S. — Crypto Desk (4H)</h1>
-      <div class="subtitle">Agent 2 · 24/7 Automated Scanner · Source: <code>data/crypto_log.csv</code></div>
-    </div>
-    <nav class="nav">
-      <a href="index.html">NSE Desk</a>
-      <a href="crypto.html" class="active">Crypto 4H</a>
-      <a href="commodities.html">Commodities & Macro</a>
-    </nav>
-  </header>
+<body class="jarvis-theme">
+  <div class="jarvis-shell">
+    <header class="jarvis-header">
+      <div>
+        <h1>J.A.R.V.I.S. — Crypto Desk (4H)</h1>
+        <div class="subtitle">Agent 2 · 24/7 Automated Scanner · Source: <code>data/crypto_log.csv</code></div>
+      </div>
+      <nav class="jarvis-tab-row">
+        <a href="index.html" class="jarvis-tab">NSE Desk</a>
+        <a href="crypto.html" class="jarvis-tab is-active">Crypto 4H</a>
+        <a href="commodities.html" class="jarvis-tab">Macro &amp; Comm</a>
+        <a href="commodities.html?tab=audit" class="jarvis-tab">Weekly Audit</a>
+      </nav>
+    </header>
 
-  <section class="stats">
-    <div class="stat-card">
-      <div class="stat-label">Total Calls</div>
-      <div class="stat-value" id="stat-total">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Open Positions</div>
-      <div class="stat-value" id="stat-open">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Closed (W / L)</div>
-      <div class="stat-value" id="stat-wl">0 / 0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Win Rate</div>
-      <div class="stat-value" id="stat-wr">—</div>
-    </div>
-  </section>
+    <section class="stats">
+      <div class="stat-card jarvis-card">
+        <div class="stat-label">Total Calls</div>
+        <div class="stat-value" id="stat-total">0</div>
+      </div>
+      <div class="stat-card jarvis-card">
+        <div class="stat-label">Open Positions</div>
+        <div class="stat-value" style="color: var(--gold-accent);" id="stat-open">0</div>
+      </div>
+      <div class="stat-card jarvis-card">
+        <div class="stat-label">Closed (W / L)</div>
+        <div class="stat-value" id="stat-wl">0 / 0</div>
+      </div>
+      <div class="stat-card jarvis-card">
+        <div class="stat-label">Win Rate</div>
+        <div class="stat-value" id="stat-wr">—</div>
+      </div>
+    </section>
 
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Date (UTC)</th>
-          <th>Pair</th>
-          <th>Status</th>
-          <th>Entry</th>
-          <th>CMP</th>
-          <th>SL</th>
-          <th>T1</th>
-          <th>Delta %</th>
-          <th>Notes</th>
-        </tr>
-      </thead>
-      <tbody id="rows">
-        <tr><td colspan="9" class="empty">Loading crypto_log.csv…</td></tr>
-      </tbody>
-    </table>
+    <div class="table-wrap jarvis-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Date (UTC)</th>
+            <th>Pair</th>
+            <th>Status</th>
+            <th>Entry</th>
+            <th>CMP</th>
+            <th>SL</th>
+            <th>T1</th>
+            <th>Delta %</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody id="rows">
+          <tr><td colspan="9" class="empty">Loading crypto_log.csv…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer>
+      <span id="last-updated">Auto-updates every 4 hours via GitHub Actions</span>
+      <span><a href="data/crypto_log.csv" style="color:var(--gold-accent);text-decoration:none;">Download CSV</a></span>
+    </footer>
   </div>
-
-  <footer>
-    <span id="last-updated">Auto-updates every 4 hours via GitHub Actions</span>
-    <span><a href="data/crypto_log.csv" style="color:var(--blue);text-decoration:none;">Download CSV</a></span>
-  </footer>
 
   <script>
     function parseCSV(text) {
@@ -236,7 +200,7 @@
               <td>${r.SL}</td>
               <td>${r.T1}</td>
               <td class="${dCls}">${r.Delta_Pct || "0.00%"}</td>
-              <td style="color:var(--muted)">${r.Notes || ""}</td>
+              <td style="color:var(--text-muted)">${r.Notes || ""}</td>
             </tr>
           `;
         }).join("");
