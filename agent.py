@@ -321,6 +321,35 @@ def now_ist() -> dt.datetime:
     return dt.datetime.now(tz)
 
 
+def build_deterministic_briefing(
+    now: dt.datetime,
+    tab_texts: List[Tuple[str, str]],
+    screener_stats: str,
+) -> str:
+    date_label = f"{now.strftime('%A')} {now.day} {now.strftime('%b %Y')}"
+    text_by_tab = dict(tab_texts)
+
+    # Pull snapshot date line from top bar text if present
+    snapshot_line = ""
+    for body in text_by_tab.values():
+        m = re.search(r"EOD snapshot[^\n]{0,80}", body, flags=re.IGNORECASE)
+        if m:
+            snapshot_line = m.group(0).strip()
+            break
+
+    lines = [f"Morning desk — {date_label}.", "", screener_stats.strip()]
+    if snapshot_line:
+        lines.append(snapshot_line)
+
+    desk_body = text_by_tab.get("Desk", "").strip()
+    if desk_body:
+        # Keep the concise answer portion after the heading/intro when available
+        lines.extend(["", "Desk highlights:", desk_body[:1500].strip()])
+
+    lines.extend(["", "Research, not investment advice."])
+    return "\n".join(lines).strip()
+
+
 def generate_briefing(
     api_key: str,
     model_name: str,
@@ -414,13 +443,6 @@ def main() -> int:
     if not desk_url:
         print("Error: DESK_URL is missing in .env / environment", file=sys.stderr)
         return 1
-    if not gemini_api_key:
-        print(
-            "Error: GEMINI_API_KEY is missing in .env / environment "
-            "(get a free key at https://aistudio.google.com/apikey)",
-            file=sys.stderr,
-        )
-        return 1
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
@@ -446,9 +468,14 @@ def main() -> int:
             safe_label = re.sub(r"[^a-zA-Z0-9_-]+", "_", label.lower())
             (out_dir / f"screen_{stamp}_{idx}_{safe_label}.png").write_bytes(png)
 
-    briefing = generate_briefing(
-        gemini_api_key, gemini_model, screenshots, tab_texts, screener_stats
-    )
+    if gemini_api_key:
+        briefing = generate_briefing(
+            gemini_api_key, gemini_model, screenshots, tab_texts, screener_stats
+        )
+    else:
+        print("[info] GEMINI_API_KEY not set; using deterministic Python briefing.", file=sys.stderr)
+        briefing = build_deterministic_briefing(now, tab_texts, screener_stats)
+
     out_file = out_dir / f"briefing_{stamp}.txt"
     out_file.write_text(briefing + "\n", encoding="utf-8")
 
