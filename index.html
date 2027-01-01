@@ -90,6 +90,42 @@
       </div>
     </section>
 
+    <!-- 5-Point Pre-Trade Veto Checklist -->
+    <details class="jarvis-card border rounded-xl p-4" id="veto-box">
+      <summary class="cursor-pointer flex items-center justify-between text-sm font-semibold select-none" style="color: var(--text-primary);">
+        <span>5-Point Pre-Trade Veto Checklist</span>
+        <span id="veto-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border" style="background: var(--gold-soft); color: var(--gold-accent); border-color: rgba(212,175,106,0.35);">0 / 5 · VETO</span>
+      </summary>
+
+      <div class="mt-4 space-y-2.5 text-xs" style="color: var(--text-primary);">
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" class="veto-check mt-0.5 accent-amber-400" onchange="updateVeto()" />
+          <span><strong>Macro Regime (Agent 3):</strong> Not trading full size in <code>RISK-OFF</code>; adjusted risk to 0.5%–0.75% if in <code>CAUTION</code>.</span>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" class="veto-check mt-0.5 accent-amber-400" onchange="updateVeto()" />
+          <span><strong>9:15 AM Gap-Up:</strong> Stock is not opening more than 2%–3% above planned Entry.</span>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" class="veto-check mt-0.5 accent-amber-400" onchange="updateVeto()" />
+          <span><strong>Earnings / News:</strong> No results, split/dividend ex-date, or major event in the next 2–3 trading days.</span>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" class="veto-check mt-0.5 accent-amber-400" onchange="updateVeto()" />
+          <span><strong>Clean Chart (TV ↗):</strong> No heavy overhead resistance right before T1 and no ugly rejection wick.</span>
+        </label>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" class="veto-check mt-0.5 accent-amber-400" onchange="updateVeto()" />
+          <span><strong>Portfolio Heat Cap:</strong> Total open risk stays at or below <strong>5.0%</strong>.</span>
+        </label>
+
+        <div class="pt-2 flex items-center justify-between border-t" style="border-color: var(--border-subtle);">
+          <span id="veto-verdict" class="text-xs font-semibold" style="color: var(--text-muted);">Even 1 unchecked → Skip the trade.</span>
+          <button type="button" onclick="resetVeto()" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition jarvis-tab">Reset</button>
+        </div>
+      </div>
+    </details>
+
     <!-- Filter Pills -->
     <div class="flex flex-wrap items-center gap-2">
       <button data-filter="ALL" onclick="setFilter('ALL')" class="filter-btn jarvis-tab is-active rounded-full">ALL</button>
@@ -145,6 +181,31 @@
           : "filter-btn jarvis-tab rounded-full";
       });
       renderTable();
+    }
+
+    function updateVeto() {
+      const checks = document.querySelectorAll(".veto-check");
+      const done = Array.from(checks).filter(c => c.checked).length;
+      const badge = document.getElementById("veto-badge");
+      const verdict = document.getElementById("veto-verdict");
+      if (done === checks.length) {
+        badge.textContent = "5 / 5 · GO";
+        badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold border";
+        badge.style.cssText = "background: rgba(86,194,136,0.16); color: var(--status-win); border-color: rgba(86,194,136,0.35);";
+        verdict.textContent = "All clear — use exact qty from your Position Sizer.";
+        verdict.style.color = "var(--status-win)";
+      } else {
+        badge.textContent = `${done} / 5 · VETO`;
+        badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold border";
+        badge.style.cssText = "background: var(--gold-soft); color: var(--gold-accent); border-color: rgba(212,175,106,0.35);";
+        verdict.textContent = "Even 1 unchecked → Skip the trade.";
+        verdict.style.color = "var(--text-muted)";
+      }
+    }
+
+    function resetVeto() {
+      document.querySelectorAll(".veto-check").forEach(c => c.checked = false);
+      updateVeto();
     }
 
     function loadTrades() {
