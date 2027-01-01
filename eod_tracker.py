@@ -1,6 +1,8 @@
 from datetime import datetime
 import os
 from pathlib import Path
+import openpyxl
+from openpyxl.styles import Font, PatternFill
 import pandas as pd
 import requests
 import yfinance as yf
@@ -11,6 +13,15 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 
 LOG_PATH = Path("data/trade_log.csv")
 XLSX_PATH = Path("data/accuracy_report.xlsx")
+
+GREEN_FILL = PatternFill(start_color="D1FAE5", end_color="D1FAE5", fill_type="solid")
+GREEN_FONT = Font(color="065F46", bold=True)
+RED_FILL = PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid")
+RED_FONT = Font(color="991B1B", bold=True)
+GRAY_FILL = PatternFill(start_color="F3F4F6", end_color="F3F4F6", fill_type="solid")
+GRAY_FONT = Font(color="374151", bold=True)
+HEADER_FILL = PatternFill(start_color="111827", end_color="111827", fill_type="solid")
+HEADER_FONT = Font(color="FFFFFF", bold=True)
 
 
 def grade_open_calls(df: pd.DataFrame) -> pd.DataFrame:
@@ -56,6 +67,65 @@ def grade_open_calls(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def style_workbook(path: Path, df: pd.DataFrame):
+    wb = openpyxl.load_workbook(path)
+    ws = wb["Summary"]
+
+    # Style Summary block (A1:B8)
+    for col in (1, 2):
+        cell = ws.cell(row=1, column=col)
+        cell.fill = HEADER_FILL
+        cell.font = HEADER_FONT
+
+    # Add Stock Breakdown table starting at row 11
+    start_row = 11
+    headers = ["Stock", "Call Result", "Delta %", "Entry", "Exit_Price", "Status"]
+    for c_idx, h in enumerate(headers, start=1):
+        cell = ws.cell(row=start_row, column=c_idx, value=h)
+        cell.fill = HEADER_FILL
+        cell.font = HEADER_FONT
+
+    for i, (_, row) in enumerate(df.iterrows(), start=start_row + 1):
+        status = str(row.get("Status", "OPEN"))
+        pnl = pd.to_numeric(row.get("PnL_Pct"), errors="coerce")
+        pnl_val = 0.0 if pd.isna(pnl) else float(pnl)
+
+        if status in ("T1 HIT", "T2 HIT"):
+            result = "RIGHT"
+            fill, font = GREEN_FILL, GREEN_FONT
+        elif status == "SL HIT":
+            result = "WRONG"
+            fill, font = RED_FILL, RED_FONT
+        else:
+            result = "OPEN"
+            fill, font = GRAY_FILL, GRAY_FONT
+
+        vals = [
+            str(row.get("Stock", "")),
+            result,
+            round(pnl_val, 2),
+            row.get("Entry", ""),
+            row.get("Exit_Price", ""),
+            status,
+        ]
+        for c_idx, val in enumerate(vals, start=1):
+            cell = ws.cell(row=i, column=c_idx, value=val)
+            if c_idx in (1, 2, 3):
+                cell.fill = fill
+                cell.font = font
+
+    # Auto-fit columns across sheets
+    for sheet in wb.worksheets:
+        for column_cells in sheet.columns:
+            col_letter = openpyxl.utils.get_column_letter(column_cells[0].column)
+            max_len = max(
+                len(str(c.value)) for c in column_cells if c.value is not None
+            )
+            sheet.column_dimensions[col_letter].width = min(max(max_len + 4, 14), 28)
+
+    wb.save(path)
+
+
 def build_excel(df: pd.DataFrame) -> dict:
     closed = df[df["Status"].isin(["T1 HIT", "T2 HIT", "SL HIT"])]
     wins = closed[closed["Status"].isin(["T1 HIT", "T2 HIT"])]
@@ -80,6 +150,8 @@ def build_excel(df: pd.DataFrame) -> dict:
     with pd.ExcelWriter(XLSX_PATH, engine="openpyxl") as writer:
         summary.to_excel(writer, sheet_name="Summary", index=False)
         df.to_excel(writer, sheet_name="Trade Log", index=False)
+
+    style_workbook(XLSX_PATH, df)
 
     return {
         "total": len(df),
