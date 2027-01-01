@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S. — Commodities Desk (1D)</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #121821;
+      --border: #202a36;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #2ea043;
+      --red: #f85149;
+      --blue: #58a6ff;
+      --amber: #d29922;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.15rem; font-weight: 700; }
+    .subtitle { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .nav { display: flex; flex-wrap: wrap; gap: 6px; }
+    .nav a {
+      text-decoration: none;
+      font-size: 0.78rem;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--card);
+    }
+    .nav a.active {
+      background: var(--amber);
+      color: #0b0f14;
+      border-color: var(--amber);
+      font-weight: 700;
+    }
+    .grid-top {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 720px) {
+      .grid-top { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .panel-title {
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .regime-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(210,153,34,0.18);
+      color: #e3b341;
+    }
+    .regime-on { background: rgba(46,160,67,0.2); color: #56d364; }
+    .regime-off { background: rgba(248,81,73,0.2); color: var(--red); }
+    .macro-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+    }
+    .macro-item {
+      background: #0d131b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .macro-item span { display: block; font-size: 0.68rem; color: var(--muted); }
+    .macro-item strong { font-size: 0.86rem; }
+    .audit-pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      line-height: 1.5;
+      color: var(--text);
+      white-space: pre-wrap;
+      background: #0d131b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 1.3rem; font-weight: 700; margin-top: 4px; }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 680px;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .badge-open { background: rgba(88,166,255,0.15); color: var(--blue); }
+    .badge-right { background: rgba(46,160,67,0.2); color: #56d364; }
+    .badge-wrong { background: rgba(248,81,73,0.2); color: var(--red); }
+    .pos { color: #56d364; }
+    .neg { color: var(--red); }
+    .empty { padding: 26px 16px; text-align: center; color: var(--muted); font-size: 0.86rem; }
+    footer {
+      margin-top: 14px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>J.A.R.V.I.S. — Macro, Audit & Commodities</h1>
+      <div class="subtitle">Agents 3, 4 & 5 · Live from <code>data/</code> on GitHub</div>
+    </div>
+    <nav class="nav">
+      <a href="index.html">NSE Desk</a>
+      <a href="crypto.html">Crypto 4H</a>
+      <a href="commodities.html" class="active">Commodities & Macro</a>
+    </nav>
+  </header>
+
+  <div class="grid-top">
+    <section class="panel">
+      <div class="panel-title">
+        <span>Agent 3 · Macro & Risk Sentinel</span>
+        <span id="macro-regime" class="regime-pill">LOADING</span>
+      </div>
+      <div id="macro-hint" style="font-size:0.84rem;color:var(--text);">Reading data/macro_log.csv…</div>
+      <div class="macro-grid" id="macro-grid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <span>Agent 4 · Weekly Performance Auditor</span>
+        <span style="font-size:0.7rem;color:var(--muted);">weekly_report.md</span>
+      </div>
+      <div class="audit-pre" id="audit-box">Loading data/weekly_report.md…</div>
+    </section>
+  </div>
+
+  <section class="stats">
+    <div class="stat-card">
+      <div class="stat-label">Commodity Calls</div>
+      <div class="stat-value" id="stat-total">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Open Positions</div>
+      <div class="stat-value" id="stat-open">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Closed (W / L)</div>
+      <div class="stat-value" id="stat-wl">0 / 0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-value" id="stat-wr">—</div>
+    </div>
+  </section>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date (UTC)</th>
+          <th>Commodity</th>
+          <th>Ticker</th>
+          <th>Status</th>
+          <th>Entry</th>
+          <th>CMP</th>
+          <th>SL</th>
+          <th>T1</th>
+          <th>Delta %</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="10" class="empty">Loading comm_log.csv…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    <span>Auto-updates daily (8:15 AM IST) via GitHub Actions</span>
+    <span><a href="data/comm_log.csv" style="color:var(--blue);text-decoration:none;">Download CSV</a></span>
+  </footer>
+
+  <script>
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(",").map(h => h.trim());
+      return lines.slice(1).map(line => {
+        const vals = line.split(",").map(v => v.trim());
+        const obj = {};
+        headers.forEach((h, i) => obj[h] = vals[i] || "");
+        return obj;
+      });
+    }
+
+    async function loadMacro() {
+      try {
+        const res = await fetch("data/macro_log.csv?t=" + Date.now());
+        if (!res.ok) throw new Error();
+        const data = parseCSV(await res.text());
+        if (!data.length) return;
+        const last = data[data.length - 1];
+        const pill = document.getElementById("macro-regime");
+        pill.textContent = `${last.Regime} (${last.Risk_Score})`;
+        if (last.Regime === "RISK-ON") pill.classList.add("regime-on");
+        if (last.Regime === "RISK-OFF") pill.classList.add("regime-off");
+        document.getElementById("macro-hint").textContent = last.Sizing_Hint || "";
+        const items = [
+          ["Nifty 50", last.Nifty_Chg],
+          ["India VIX", last.India_VIX],
+          ["S&P 500", last.SP500_Chg],
+          ["DXY (USD)", last.DXY_Chg],
+          ["US 10Y", last.US10Y],
+          ["Gold / Oil", `${last.Gold_Chg} / ${last.Oil_Chg}`],
+        ];
+        document.getElementById("macro-grid").innerHTML = items.map(
+          ([k, v]) => `<div class="macro-item"><span>${k}</span><strong>${v || "—"}</strong></div>`
+        ).join("");
+      } catch {
+        document.getElementById("macro-hint").textContent = "Run Macro & Risk Sentinel once in Actions.";
+      }
+    }
+
+    async function loadAudit() {
+      try {
+        const res = await fetch("data/weekly_report.md?t=" + Date.now());
+        if (!res.ok) throw new Error();
+        document.getElementById("audit-box").textContent = (await res.text()).trim();
+      } catch {
+        document.getElementById("audit-box").textContent = "Run Weekly Performance Auditor once in Actions.";
+      }
+    }
+
+    async function loadCommodities() {
+      try {
+        const res = await fetch("data/comm_log.csv?t=" + Date.now());
+        if (!res.ok) throw new Error();
+        const data = parseCSV(await res.text()).reverse();
+        const open = data.filter(r => r.Result === "OPEN").length;
+        const wins = data.filter(r => r.Result === "RIGHT").length;
+        const losses = data.filter(r => r.Result === "WRONG").length;
+        const closed = wins + losses;
+
+        document.getElementById("stat-total").textContent = data.length;
+        document.getElementById("stat-open").textContent = open;
+        document.getElementById("stat-wl").textContent = `${wins} / ${losses}`;
+        document.getElementById("stat-wr").textContent = closed ? `${((wins / closed) * 100).toFixed(1)}%` : "—";
+
+        const tbody = document.getElementById("rows");
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="10" class="empty">No daily commodity breakouts yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.map(r => {
+          const dNum = parseFloat((r.Delta_Pct || "0").replace("%", ""));
+          const dCls = isNaN(dNum) ? "" : dNum > 0 ? "pos" : dNum < 0 ? "neg" : "";
+          const bCls = r.Result === "RIGHT" ? "badge badge-right" : r.Result === "WRONG" ? "badge badge-wrong" : "badge badge-open";
+          return `
+            <tr>
+              <td>${r.Date_UTC}</td>
+              <td><strong>${r.Commodity}</strong></td>
+              <td style="color:var(--muted)">${r.Ticker}</td>
+              <td><span class="${bCls}">${r.Result}</span></td>
+              <td>${r.Entry}</td>
+              <td>${r.CMP}</td>
+              <td>${r.SL}</td>
+              <td>${r.T1}</td>
+              <td class="${dCls}">${r.Delta_Pct || "0.00%"}</td>
+              <td style="color:var(--muted)">${r.Notes || ""}</td>
+            </tr>
+          `;
+        }).join("");
+      } catch {
+        document.getElementById("rows").innerHTML = '<tr><td colspan="10" class="empty">Could not load data/comm_log.csv yet.</td></tr>';
+      }
+    }
+
+    loadMacro();
+    loadAudit();
+    loadCommodities();
+  </script>
+</body>
+</html>
