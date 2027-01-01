@@ -3,258 +3,141 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>J.A.R.V.I.S. — Commodities Desk (1D)</title>
-  <style>
-    :root {
-      --bg: #0b0f14;
-      --card: #121821;
-      --border: #202a36;
-      --text: #e6edf3;
-      --muted: #8b949e;
-      --green: #2ea043;
-      --red: #f85149;
-      --blue: #58a6ff;
-      --amber: #d29922;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 16px;
-      max-width: 1000px;
-      margin: 0 auto;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    h1 { font-size: 1.15rem; font-weight: 700; }
-    .subtitle { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-    .nav { display: flex; flex-wrap: wrap; gap: 6px; }
-    .nav a {
-      text-decoration: none;
-      font-size: 0.78rem;
-      padding: 6px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      color: var(--text);
-      background: var(--card);
-    }
-    .nav a.active {
-      background: var(--amber);
-      color: #0b0f14;
-      border-color: var(--amber);
-      font-weight: 700;
-    }
-    .grid-top {
-      display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    @media (max-width: 720px) {
-      .grid-top { grid-template-columns: 1fr; }
-    }
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-    }
-    .panel-title {
-      font-size: 0.74rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .regime-pill {
-      display: inline-block;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      background: rgba(210,153,34,0.18);
-      color: #e3b341;
-    }
-    .regime-on { background: rgba(46,160,67,0.2); color: #56d364; }
-    .regime-off { background: rgba(248,81,73,0.2); color: var(--red); }
-    .macro-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 0.8rem;
-    }
-    .macro-item {
-      background: #0d131b;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px;
-    }
-    .macro-item span { display: block; font-size: 0.68rem; color: var(--muted); }
-    .macro-item strong { font-size: 0.86rem; }
-    .audit-pre {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.76rem;
-      line-height: 1.5;
-      color: var(--text);
-      white-space: pre-wrap;
-      background: #0d131b;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    @media (max-width: 600px) {
-      .stats { grid-template-columns: repeat(2, 1fr); }
-    }
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .stat-value { font-size: 1.3rem; font-weight: 700; margin-top: 4px; }
-    .table-wrap {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow-x: auto;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.82rem;
-      min-width: 680px;
-    }
-    th, td {
-      padding: 10px 12px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; }
-    tr:last-child td { border-bottom: none; }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 700;
-    }
-    .badge-open { background: rgba(88,166,255,0.15); color: var(--blue); }
-    .badge-right { background: rgba(46,160,67,0.2); color: #56d364; }
-    .badge-wrong { background: rgba(248,81,73,0.2); color: var(--red); }
-    .pos { color: #56d364; }
-    .neg { color: var(--red); }
-    .empty { padding: 26px 16px; text-align: center; color: var(--muted); font-size: 0.86rem; }
-    footer {
-      margin-top: 14px;
-      font-size: 0.74rem;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-  </style>
+  <title>J.A.R.V.I.S. — Macro, Audit & Commodities</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-  <header>
-    <div>
-      <h1>J.A.R.V.I.S. — Macro, Audit & Commodities</h1>
-      <div class="subtitle">Agents 3, 4 & 5 · Live from <code>data/</code> on GitHub</div>
-    </div>
-    <nav class="nav">
-      <a href="index.html">NSE Desk</a>
-      <a href="crypto.html">Crypto 4H</a>
-      <a href="commodities.html" class="active">Commodities & Macro</a>
-    </nav>
-  </header>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
 
-  <div class="grid-top">
-    <section class="panel">
-      <div class="panel-title">
-        <span>Agent 3 · Macro & Risk Sentinel</span>
-        <span id="macro-regime" class="regime-pill">LOADING</span>
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-white">J.A.R.V.I.S. Command Desk</h1>
+        <p class="text-xs text-slate-400">Agents 3, 4 & 5 · Live from <code>data/</code> on GitHub</p>
       </div>
-      <div id="macro-hint" style="font-size:0.84rem;color:var(--text);">Reading data/macro_log.csv…</div>
-      <div class="macro-grid" id="macro-grid"></div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-title">
-        <span>Agent 4 · Weekly Performance Auditor</span>
-        <span style="font-size:0.7rem;color:var(--muted);">weekly_report.md</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="index.html" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          ← NSE Desk
+        </a>
+        <a href="crypto.html" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 transition">
+          Crypto 4H
+        </a>
+        <button onclick="loadAll()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition">
+          Refresh
+        </button>
       </div>
-      <div class="audit-pre" id="audit-box">Loading data/weekly_report.md…</div>
-    </section>
+    </header>
+
+    <!-- Sub-Navigation Tabs -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="switchTab('comm')" id="tab-comm" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition">
+        🪙 Commodities (1D)
+      </button>
+      <button onclick="switchTab('macro')" id="tab-macro" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition">
+        🌡 Macro Sentinel
+      </button>
+      <button onclick="switchTab('audit')" id="tab-audit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition">
+        📋 Weekly Audit
+      </button>
+    </div>
+
+    <!-- TAB 1: COMMODITIES -->
+    <div id="view-comm" class="space-y-5">
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">Total Calls</div>
+          <div class="text-2xl font-bold mt-1" id="stat-total">0</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">Open Positions</div>
+          <div class="text-2xl font-bold text-amber-400 mt-1" id="stat-open">0</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">Closed (W / L)</div>
+          <div class="text-2xl font-bold mt-1" id="stat-wl">0 / 0</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">Win Rate</div>
+          <div class="text-2xl font-bold mt-1" id="stat-wr">—</div>
+        </div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left whitespace-nowrap">
+            <thead class="bg-slate-950 text-slate-400 uppercase border-b border-slate-800">
+              <tr>
+                <th class="px-4 py-3">Commodity</th>
+                <th class="px-4 py-3 text-center">Status</th>
+                <th class="px-4 py-3 text-right">Entry</th>
+                <th class="px-4 py-3 text-right">CMP</th>
+                <th class="px-4 py-3 text-right">SL</th>
+                <th class="px-4 py-3 text-right">T1</th>
+                <th class="px-4 py-3 text-right">Delta %</th>
+                <th class="px-4 py-3">Notes</th>
+              </tr>
+            </thead>
+            <tbody id="comm-rows" class="divide-y divide-slate-800/70">
+              <tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">Loading comm_log.csv…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div class="text-right text-xs text-slate-500">
+        <a href="data/comm_log.csv" class="text-sky-400 hover:underline">Download comm_log.csv</a>
+      </div>
+    </div>
+
+    <!-- TAB 2: MACRO SENTINEL -->
+    <div id="view-macro" class="hidden space-y-5">
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="text-xs uppercase tracking-wider text-slate-400">Agent 3 · Market Regime</div>
+          <div class="flex items-center gap-3 mt-2">
+            <span id="macro-badge" class="px-3.5 py-1 rounded-full text-sm font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              LOADING
+            </span>
+            <span id="macro-score" class="text-sm text-slate-400 font-medium"></span>
+          </div>
+          <p id="macro-hint" class="text-sm text-slate-200 mt-3">Reading data/macro_log.csv…</p>
+        </div>
+        <div class="text-xs text-slate-500 sm:text-right" id="macro-date"></div>
+      </section>
+
+      <section class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="macro-grid"></section>
+    </div>
+
+    <!-- TAB 3: WEEKLY AUDIT -->
+    <div id="view-audit" class="hidden">
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Weekly Performance Audit</h2>
+            <p class="text-xs text-slate-400">Agent 4 · Auto-runs Sundays 8:00 PM IST</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-400">weekly_report.md</span>
+        </div>
+        <div id="audit-content" class="space-y-3 text-sm text-slate-200 leading-relaxed">
+          Loading data/weekly_report.md…
+        </div>
+      </section>
+    </div>
+
   </div>
-
-  <section class="stats">
-    <div class="stat-card">
-      <div class="stat-label">Commodity Calls</div>
-      <div class="stat-value" id="stat-total">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Open Positions</div>
-      <div class="stat-value" id="stat-open">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Closed (W / L)</div>
-      <div class="stat-value" id="stat-wl">0 / 0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Win Rate</div>
-      <div class="stat-value" id="stat-wr">—</div>
-    </div>
-  </section>
-
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Date (UTC)</th>
-          <th>Commodity</th>
-          <th>Ticker</th>
-          <th>Status</th>
-          <th>Entry</th>
-          <th>CMP</th>
-          <th>SL</th>
-          <th>T1</th>
-          <th>Delta %</th>
-          <th>Notes</th>
-        </tr>
-      </thead>
-      <tbody id="rows">
-        <tr><td colspan="10" class="empty">Loading comm_log.csv…</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <footer>
-    <span>Auto-updates daily (8:15 AM IST) via GitHub Actions</span>
-    <span><a href="data/comm_log.csv" style="color:var(--blue);text-decoration:none;">Download CSV</a></span>
-  </footer>
 
   <script>
+    function switchTab(tab) {
+      ["comm", "macro", "audit"].forEach(t => {
+        document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById("tab-" + t);
+        if (t === tab) {
+          btn.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition";
+        } else {
+          btn.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800 transition";
+        }
+      });
+    }
+
     function parseCSV(text) {
       const lines = text.trim().split(/\r?\n/).filter(Boolean);
       if (lines.length < 2) return [];
@@ -265,44 +148,6 @@
         headers.forEach((h, i) => obj[h] = vals[i] || "");
         return obj;
       });
-    }
-
-    async function loadMacro() {
-      try {
-        const res = await fetch("data/macro_log.csv?t=" + Date.now());
-        if (!res.ok) throw new Error();
-        const data = parseCSV(await res.text());
-        if (!data.length) return;
-        const last = data[data.length - 1];
-        const pill = document.getElementById("macro-regime");
-        pill.textContent = `${last.Regime} (${last.Risk_Score})`;
-        if (last.Regime === "RISK-ON") pill.classList.add("regime-on");
-        if (last.Regime === "RISK-OFF") pill.classList.add("regime-off");
-        document.getElementById("macro-hint").textContent = last.Sizing_Hint || "";
-        const items = [
-          ["Nifty 50", last.Nifty_Chg],
-          ["India VIX", last.India_VIX],
-          ["S&P 500", last.SP500_Chg],
-          ["DXY (USD)", last.DXY_Chg],
-          ["US 10Y", last.US10Y],
-          ["Gold / Oil", `${last.Gold_Chg} / ${last.Oil_Chg}`],
-        ];
-        document.getElementById("macro-grid").innerHTML = items.map(
-          ([k, v]) => `<div class="macro-item"><span>${k}</span><strong>${v || "—"}</strong></div>`
-        ).join("");
-      } catch {
-        document.getElementById("macro-hint").textContent = "Run Macro & Risk Sentinel once in Actions.";
-      }
-    }
-
-    async function loadAudit() {
-      try {
-        const res = await fetch("data/weekly_report.md?t=" + Date.now());
-        if (!res.ok) throw new Error();
-        document.getElementById("audit-box").textContent = (await res.text()).trim();
-      } catch {
-        document.getElementById("audit-box").textContent = "Run Weekly Performance Auditor once in Actions.";
-      }
     }
 
     async function loadCommodities() {
@@ -320,38 +165,99 @@
         document.getElementById("stat-wl").textContent = `${wins} / ${losses}`;
         document.getElementById("stat-wr").textContent = closed ? `${((wins / closed) * 100).toFixed(1)}%` : "—";
 
-        const tbody = document.getElementById("rows");
+        const tbody = document.getElementById("comm-rows");
         if (!data.length) {
-          tbody.innerHTML = '<tr><td colspan="10" class="empty">No daily commodity breakouts yet.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">No daily commodity breakouts yet.</td></tr>';
           return;
         }
         tbody.innerHTML = data.map(r => {
           const dNum = parseFloat((r.Delta_Pct || "0").replace("%", ""));
-          const dCls = isNaN(dNum) ? "" : dNum > 0 ? "pos" : dNum < 0 ? "neg" : "";
-          const bCls = r.Result === "RIGHT" ? "badge badge-right" : r.Result === "WRONG" ? "badge badge-wrong" : "badge badge-open";
+          const dColor = isNaN(dNum) ? "text-slate-400" : dNum > 0 ? "text-emerald-400" : dNum < 0 ? "text-rose-400" : "text-slate-300";
+          const bCls = r.Result === "RIGHT"
+            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+            : r.Result === "WRONG"
+            ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
+            : "bg-amber-500/20 text-amber-300 border-amber-500/30";
           return `
-            <tr>
-              <td>${r.Date_UTC}</td>
-              <td><strong>${r.Commodity}</strong></td>
-              <td style="color:var(--muted)">${r.Ticker}</td>
-              <td><span class="${bCls}">${r.Result}</span></td>
-              <td>${r.Entry}</td>
-              <td>${r.CMP}</td>
-              <td>${r.SL}</td>
-              <td>${r.T1}</td>
-              <td class="${dCls}">${r.Delta_Pct || "0.00%"}</td>
-              <td style="color:var(--muted)">${r.Notes || ""}</td>
+            <tr class="hover:bg-slate-800/40 transition">
+              <td class="px-4 py-3 font-semibold text-white">${r.Commodity} <span class="text-slate-500 font-normal text-[11px] ml-1">${r.Ticker}</span></td>
+              <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ${bCls}">${r.Result}</span></td>
+              <td class="px-4 py-3 text-right">${r.Entry}</td>
+              <td class="px-4 py-3 text-right">${r.CMP}</td>
+              <td class="px-4 py-3 text-right text-rose-300">${r.SL}</td>
+              <td class="px-4 py-3 text-right text-emerald-300">${r.T1}</td>
+              <td class="px-4 py-3 text-right font-semibold ${dColor}">${r.Delta_Pct || "0.00%"}</td>
+              <td class="px-4 py-3 text-slate-400">${r.Notes || ""}</td>
             </tr>
           `;
         }).join("");
       } catch {
-        document.getElementById("rows").innerHTML = '<tr><td colspan="10" class="empty">Could not load data/comm_log.csv yet.</td></tr>';
+        document.getElementById("comm-rows").innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">Could not load data/comm_log.csv yet.</td></tr>';
       }
     }
 
-    loadMacro();
-    loadAudit();
-    loadCommodities();
+    async function loadMacro() {
+      try {
+        const res = await fetch("data/macro_log.csv?t=" + Date.now());
+        if (!res.ok) throw new Error();
+        const data = parseCSV(await res.text());
+        if (!data.length) return;
+        const last = data[data.length - 1];
+        const badge = document.getElementById("macro-badge");
+        badge.textContent = last.Regime;
+        if (last.Regime === "RISK-ON") {
+          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+        } else if (last.Regime === "RISK-OFF") {
+          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30";
+        } else {
+          badge.className = "px-3.5 py-1 rounded-full text-sm font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        }
+        document.getElementById("macro-score").textContent = `Score: ${last.Risk_Score}`;
+        document.getElementById("macro-hint").textContent = last.Sizing_Hint || "";
+        document.getElementById("macro-date").textContent = last.Date_UTC || "";
+
+        const cards = [
+          ["Nifty 50", last.Nifty_Chg],
+          ["India VIX", last.India_VIX],
+          ["S&P 500", last.SP500_Chg],
+          ["DXY (USD)", last.DXY_Chg],
+          ["US 10Y Yield", last.US10Y],
+          ["Gold / Oil", `${last.Gold_Chg} / ${last.Oil_Chg}`],
+        ];
+        document.getElementById("macro-grid").innerHTML = cards.map(([k, v]) => `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <div class="text-xs text-slate-400">${k}</div>
+            <div class="text-lg font-bold text-white mt-1">${v || "—"}</div>
+          </div>
+        `).join("");
+      } catch {
+        document.getElementById("macro-hint").textContent = "Run Macro & Risk Sentinel once in Actions.";
+      }
+    }
+
+    async function loadAudit() {
+      try {
+        const res = await fetch("data/weekly_report.md?t=" + Date.now());
+        if (!res.ok) throw new Error();
+        const text = (await res.text()).trim();
+        const html = text.split(/\r?\n/).filter(Boolean).map(line => {
+          if (line.startsWith("# ")) return "";
+          if (line.startsWith("_")) return `<p class="text-xs text-slate-500">${line.replace(/_/g, "")}</p>`;
+          const clean = line.replace(/^- /, "").replace(/\*\*(.*?)\*\*/g, '<span class="text-white font-semibold">$1</span>');
+          return `<div class="bg-slate-950 border border-slate-800 rounded-xl px-4 py-3">${clean}</div>`;
+        }).join("");
+        document.getElementById("audit-content").innerHTML = html;
+      } catch {
+        document.getElementById("audit-content").textContent = "Run Weekly Performance Auditor once in Actions.";
+      }
+    }
+
+    function loadAll() {
+      loadCommodities();
+      loadMacro();
+      loadAudit();
+    }
+    loadAll();
   </script>
 </body>
 </html>
