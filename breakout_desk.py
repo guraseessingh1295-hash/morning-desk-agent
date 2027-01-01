@@ -12,7 +12,7 @@ SNAPSHOT_FILE = "data/eod_snapshot.json"
 def find_breakouts(instruments):
   picks = []
   for s in instruments:
-    # Example breakout rules using fields from your J.A.R.V.I.S. Screener
+    # Breakout rules using fields from your J.A.R.V.I.S. Screener
     last = float(s["last"])
     atr = float(s.get("atr14", last * 0.02))
     rsi = float(s.get("rsi14", 50))
@@ -44,29 +44,41 @@ def find_breakouts(instruments):
 
 def send_telegram(text):
   url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-  requests.post(
+  r = requests.post(
       url, json={"chat_id": CHAT_ID, "text": text, "parse_mode": "Markdown"}
   )
+  print("Telegram status:", r.status_code, r.text)
 
 
 def main():
   with open(SNAPSHOT_FILE, "r") as f:
     data = json.load(f)
 
-  picks = find_breakouts(data.get("instruments", data))
+  instruments = data.get("instruments", data)
+  picks = find_breakouts(instruments)
 
   if not picks:
-    send_telegram("🤖 *J.A.R.V.I.S. Desk*: No breakout setups matched today.")
+    send_telegram("J.A.R.V.I.S. Desk: No breakout setups matched today.")
     return
 
-  # Format exactly like your GenTeam table: Model | Stock | Side | Entry | Stop | T1 | T2
+  # Format table: Model | Stock | Side | Entry | Stop | T1 | T2
   lines = [
-      "📊 *J.A.R.V.I.S. Morning Breakout Picks*",
+      "*J.A.R.V.I.S. Morning Breakout Picks*",
       "```",
-      f"{'Model':<9} | {'Stock':<12} | {'Side':<4} | {'Entry':<8} | {'Stop':<8} | {'T1':<8} | {'T2':<8}",
+      (
+          f"{'Model':<9} | {'Stock':<12} | {'Side':<4} | {'Entry':<8} |"
+          f" {'Stop':<8} | {'T1':<8} | {'T2':<8}"
+      ),
       "-" * 72,
   ]
   for p in picks:
     lines.append(
-        f"{p['model']:<9} | {p['stock']:<12} | {p['side']:<4} | "
-        f"{p['entry']:<8
+        f"{p['model']:<9} | {p['stock']:<12} | {p['side']:<4} |"
+        f" {p['entry']:<8} | {p['stop']:<8} | {p['t1']:<8} | {p['t2']:<8}"
+    )
+  lines.append("```")
+  send_telegram("\n".join(lines))
+
+
+if __name__ == "__main__":
+  main()
