@@ -250,40 +250,10 @@ def capture_workspace(
 
     # 1. Landing / Workspace screen
     grab("Workspace")
-    try:
-        diag = page.evaluate(
-            """() => {
-                const navItems = Array.from(document.querySelectorAll('header a, header button, nav a, nav button, [role="tab"]'))
-                    .map(el => el.innerText.trim().replace(/\\s+/g, ' '))
-                    .filter(Boolean);
-                const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
-                    .map(el => el.innerText.trim().replace(/\\s+/g, ' '))
-                    .filter(Boolean);
-                const tables = Array.from(document.querySelectorAll('table')).map((t, i) => ({
-                    i,
-                    headers: Array.from(t.querySelectorAll('thead th')).map(th => th.innerText.trim()),
-                    rowCount: t.querySelectorAll('tbody tr').length
-                }));
-                return {
-                    url: location.href,
-                    title: document.title,
-                    navItems: [...new Set(navItems)].slice(0, 40),
-                    headings: [...new Set(headings)].slice(0, 30),
-                    tables
-                };
-            }"""
-        )
-        print(f"[diag] url={diag['url']} title={diag['title']}", file=sys.stderr)
-        print(f"[diag] nav={diag['navItems']}", file=sys.stderr)
-        print(f"[diag] headings={diag['headings']}", file=sys.stderr)
-        print(f"[diag] tables={diag['tables']}", file=sys.stderr)
-        landing_text = tab_texts[0][1] if tab_texts else ""
-        print("[diag] landing_text_start\n" + landing_text[:3500] + "\n[diag] landing_text_end", file=sys.stderr)
-    except Exception as exc:
-        print(f"[diag] error: {exc}", file=sys.stderr)
 
     # 2. Screener tab
     if click_nav_tab(page, "Screener"):
+        page.wait_for_timeout(1500)
         if reset_screener:
             reset_btn = page.get_by_role("button", name="Reset", exact=True)
             if reset_btn.count() > 0:
@@ -295,43 +265,27 @@ def capture_workspace(
                     page.wait_for_timeout(1200)
         screener_stats = compute_screener_stats(page)
         grab("Screener")
+        print("[diag_screener]\n" + tab_texts[-1][1][:2200] + "\n[/diag_screener]", file=sys.stderr)
     else:
         print("[warn] Screener tab not found.", file=sys.stderr)
 
-    # 3. Desk ("Ask the desk") tab with deterministic quick-ask queries
-    if click_nav_tab(page, "Desk"):
-        for prompt in desk_prompts:
-            prompt = prompt.strip()
-            if not prompt:
-                continue
-            try:
-                chip = page.get_by_role("button", name=prompt, exact=True)
-                if chip.count() > 0:
-                    chip.first.click()
-                    page.wait_for_timeout(1200)
-                    continue
-
-                input_box = page.locator(
-                    "input[placeholder*='Ask about' i], textarea[placeholder*='Ask about' i]"
-                ).first
-                if input_box.count() > 0:
-                    input_box.fill(prompt)
-                    ask_btn = page.get_by_role("button", name="Ask", exact=True)
-                    if ask_btn.count() > 0:
-                        ask_btn.first.click()
-                    else:
-                        input_box.press("Enter")
-                    page.wait_for_timeout(1200)
-            except PlaywrightTimeout:
-                print(f"[warn] Timed out querying Desk prompt: {prompt}", file=sys.stderr)
-        grab("Desk")
+    # 3. Predictions tab ("Prediction Desk" — likely holds 0.6R / 80%+ hit-rate trade picks!)
+    if click_nav_tab(page, "Predictions"):
+        page.wait_for_timeout(1800)
+        grab("Predictions")
+        print("[diag_predictions]\n" + tab_texts[-1][1][:3000] + "\n[/diag_predictions]", file=sys.stderr)
     else:
-        print("[warn] Desk tab not found.", file=sys.stderr)
+        print("[warn] Predictions tab not found.", file=sys.stderr)
 
-    # 4. Optional extra tabs (useful if ?v=13 has additional tabs like Trade Desk / Scanner)
+    # 4. Optional Call log / extra tabs
+    if click_nav_tab(page, "Call log"):
+        page.wait_for_timeout(1000)
+        grab("Call log")
+        print("[diag_calllog]\n" + tab_texts[-1][1][:1200] + "\n[/diag_calllog]", file=sys.stderr)
+
     for tab in extra_tabs:
         tab = tab.strip()
-        if not tab or tab in {"Workspace", "Screener", "Desk"}:
+        if not tab or tab in {"Workspace", "Screener", "Predictions", "Call log"}:
             continue
         try:
             if click_nav_tab(page, tab):
